@@ -4,6 +4,7 @@ Source data: TPC-H SF1 (`tpch_sf1.duckdb`), which is **synthetic**. Data product
 
 | Document | Read it if you want to... |
 |---|---|
+| [design_note.md](design_note.md) | start here: the design in plain language, the reasons behind it, trade-offs and limits |
 | [raw_schema.md](raw_schema.md) | understand the raw TPC-H tables |
 | [versioning_guide.md](versioning_guide.md) | read a product version safely (pin or follow `current`), or rebuild a table without affecting others |
 | [data_products_catalog.md](data_products_catalog.md) | find a product, its version, file location, grain, key columns, example queries |
