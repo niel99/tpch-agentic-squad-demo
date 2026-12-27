@@ -1,0 +1,17 @@
+{
+  "name": "stg_tpch",
+  "owner": "platform",
+  "layer": "staging",
+  "schemas": [
+    "staging"
+  ],
+  "sql": [
+    "10_staging.sql"
+  ],
+  "tests": [
+    "stg_tpch.sql"
+  ],
+  "deps": [],
+  "doc": "Typed 1:1 staging of the 8 raw TPC-H tables (stg_*).",
+  "raw": true
+}

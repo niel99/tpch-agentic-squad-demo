@@ -1,0 +1,205 @@
+PASS stg_tpch: header version 1.0.0
+PASS stg_tpch: header checksum prefix b7e2715a26d36c6d matches registry
+PASS stg_tpch: header tests 10 == registry tests_run 10, passed=True
+PASS stg_tpch: header pins {} == registry upstream {}
+PASS stg_tpch: header file path == registry file
+PASS stg_tpch: staging.stg_customer actual 150000 == registry 150000; header 150000
+PASS stg_tpch: staging.stg_customer header count 150000 == registry
+PASS stg_tpch: staging.stg_lineitem actual 6001215 == registry 6001215; header 6001215
+PASS stg_tpch: staging.stg_lineitem header count 6001215 == registry
+PASS stg_tpch: staging.stg_nation actual 25 == registry 25; header 25
+PASS stg_tpch: staging.stg_nation header count 25 == registry
+PASS stg_tpch: staging.stg_orders actual 1500000 == registry 1500000; header 1500000
+PASS stg_tpch: staging.stg_orders header count 1500000 == registry
+PASS stg_tpch: staging.stg_part actual 200000 == registry 200000; header 200000
+PASS stg_tpch: staging.stg_part header count 200000 == registry
+PASS stg_tpch: staging.stg_partsupp actual 800000 == registry 800000; header 800000
+PASS stg_tpch: staging.stg_partsupp header count 800000 == registry
+PASS stg_tpch: staging.stg_region actual 5 == registry 5; header 5
+PASS stg_tpch: staging.stg_region header count 5 == registry
+PASS stg_tpch: staging.stg_supplier actual 10000 == registry 10000; header 10000
+PASS stg_tpch: staging.stg_supplier header count 10000 == registry
+FAIL stg_tpch: every table has a type section (missing ['staging.stg_customer', 'staging.stg_lineitem', 'staging.stg_nation', 'staging.stg_orders', 'staging.stg_part', 'staging.stg_partsupp', 'staging.stg_region', 'staging.stg_supplier'])
+PASS stg_tpch: 0 views in the file (all materialised)
+PASS core_fact_order_line: header version 1.0.0
+PASS core_fact_order_line: header checksum prefix 9007835acea48f1e matches registry
+PASS core_fact_order_line: header tests 19 == registry tests_run 19, passed=True
+PASS core_fact_order_line: header pins {'stg_tpch': '1.0.0'} == registry upstream {'stg_tpch': '1.0.0'}
+PASS core_fact_order_line: header file path == registry file
+PASS core_fact_order_line: core.dim_customer actual 150000 == registry 150000; header 150000
+PASS core_fact_order_line: core.dim_customer header count 150000 == registry
+PASS core_fact_order_line: core.dim_part actual 200000 == registry 200000; header 200000
+PASS core_fact_order_line: core.dim_part header count 200000 == registry
+PASS core_fact_order_line: core.dim_partsupp actual 800000 == registry 800000; header 800000
+PASS core_fact_order_line: core.dim_partsupp header count 800000 == registry
+PASS core_fact_order_line: core.dim_supplier actual 10000 == registry 10000; header 10000
+PASS core_fact_order_line: core.dim_supplier header count 10000 == registry
+PASS core_fact_order_line: core.fact_order actual 1500000 == registry 1500000; header 1500000
+PASS core_fact_order_line: core.fact_order header count 1500000 == registry
+PASS core_fact_order_line: core.fact_order_line actual 6001215 == registry 6001215; header 6001215
+PASS core_fact_order_line: core.fact_order_line header count 6001215 == registry
+PASS core_fact_order_line: core.ref_parameters actual 1 == registry 1; header 1
+PASS core_fact_order_line: core.ref_parameters header count 1 == registry
+PASS core_fact_order_line: contract column list+types for core.fact_order_line (54 cols) == DESCRIBE (54 cols)
+PASS core_fact_order_line: observed-NULL counts for core.fact_order_line match
+PASS core_fact_order_line: core.fact_order_line section row count
+PASS core_fact_order_line: contract column list+types for core.fact_order (12 cols) == DESCRIBE (12 cols)
+PASS core_fact_order_line: observed-NULL counts for core.fact_order match
+PASS core_fact_order_line: core.fact_order section row count
+PASS core_fact_order_line: contract column list+types for core.dim_customer (11 cols) == DESCRIBE (11 cols)
+PASS core_fact_order_line: observed-NULL counts for core.dim_customer match
+PASS core_fact_order_line: core.dim_customer section row count
+PASS core_fact_order_line: contract column list+types for core.dim_supplier (7 cols) == DESCRIBE (7 cols)
+PASS core_fact_order_line: observed-NULL counts for core.dim_supplier match
+PASS core_fact_order_line: core.dim_supplier section row count
+PASS core_fact_order_line: contract column list+types for core.dim_part (8 cols) == DESCRIBE (8 cols)
+PASS core_fact_order_line: observed-NULL counts for core.dim_part match
+PASS core_fact_order_line: core.dim_part section row count
+PASS core_fact_order_line: contract column list+types for core.dim_partsupp (4 cols) == DESCRIBE (4 cols)
+PASS core_fact_order_line: observed-NULL counts for core.dim_partsupp match
+PASS core_fact_order_line: core.dim_partsupp section row count
+PASS core_fact_order_line: contract column list+types for core.ref_parameters (8 cols) == DESCRIBE (8 cols)
+PASS core_fact_order_line: observed-NULL counts for core.ref_parameters match
+PASS core_fact_order_line: core.ref_parameters section row count
+PASS core_fact_order_line: contract column list+types for staging.stg_lineitem (15 cols) == DESCRIBE (15 cols)
+PASS core_fact_order_line: observed-NULL counts for staging.stg_lineitem match
+PASS core_fact_order_line: staging.stg_lineitem section row count
+PASS core_fact_order_line: contract column list+types for staging.stg_orders (6 cols) == DESCRIBE (6 cols)
+PASS core_fact_order_line: observed-NULL counts for staging.stg_orders match
+PASS core_fact_order_line: staging.stg_orders section row count
+PASS core_fact_order_line: contract column list+types for staging.stg_customer (5 cols) == DESCRIBE (5 cols)
+PASS core_fact_order_line: observed-NULL counts for staging.stg_customer match
+PASS core_fact_order_line: staging.stg_customer section row count
+PASS core_fact_order_line: contract column list+types for staging.stg_part (8 cols) == DESCRIBE (8 cols)
+PASS core_fact_order_line: observed-NULL counts for staging.stg_part match
+PASS core_fact_order_line: staging.stg_part section row count
+PASS core_fact_order_line: contract column list+types for staging.stg_partsupp (4 cols) == DESCRIBE (4 cols)
+PASS core_fact_order_line: observed-NULL counts for staging.stg_partsupp match
+PASS core_fact_order_line: staging.stg_partsupp section row count
+PASS core_fact_order_line: contract column list+types for staging.stg_nation (3 cols) == DESCRIBE (3 cols)
+PASS core_fact_order_line: observed-NULL counts for staging.stg_nation match
+PASS core_fact_order_line: staging.stg_nation section row count
+PASS core_fact_order_line: contract column list+types for staging.stg_region (2 cols) == DESCRIBE (2 cols)
+PASS core_fact_order_line: observed-NULL counts for staging.stg_region match
+PASS core_fact_order_line: staging.stg_region section row count
+PASS core_fact_order_line: contract column list+types for staging.stg_supplier (4 cols) == DESCRIBE (4 cols)
+PASS core_fact_order_line: observed-NULL counts for staging.stg_supplier match
+PASS core_fact_order_line: staging.stg_supplier section row count
+PASS core_fact_order_line: every table has a type section (all 15)
+PASS core_fact_order_line: 0 views in the file (all materialised)
+PASS sales_margin_pnl: header version 1.0.0
+PASS sales_margin_pnl: header checksum prefix 1b4ee3c06c17ee84 matches registry
+PASS sales_margin_pnl: header tests 14 == registry tests_run 14, passed=True
+PASS sales_margin_pnl: header pins {'core_fact_order_line': '1.0.0'} == registry upstream {'core_fact_order_line': '1.0.0'}
+PASS sales_margin_pnl: header file path == registry file
+PASS sales_margin_pnl: marts.sales_margin_pnl actual 4304239 == registry 4304239; header 4304239
+PASS sales_margin_pnl: marts.sales_margin_pnl header count 4304239 == registry
+PASS sales_margin_pnl: marts.sales_margin_pnl_month actual 80 == registry 80; header 80
+PASS sales_margin_pnl: marts.sales_margin_pnl_month header count 80 == registry
+PASS sales_margin_pnl: marts.sales_margin_pnl_year actual 7 == registry 7; header 7
+PASS sales_margin_pnl: marts.sales_margin_pnl_year header count 7 == registry
+PASS sales_margin_pnl: contract column list+types for marts.sales_margin_pnl (25 cols) == DESCRIBE (25 cols)
+PASS sales_margin_pnl: observed-NULL counts for marts.sales_margin_pnl match
+PASS sales_margin_pnl: marts.sales_margin_pnl section row count
+PASS sales_margin_pnl: contract column list+types for marts.sales_margin_pnl_month (16 cols) == DESCRIBE (16 cols)
+PASS sales_margin_pnl: observed-NULL counts for marts.sales_margin_pnl_month match
+PASS sales_margin_pnl: marts.sales_margin_pnl_month section row count
+PASS sales_margin_pnl: contract column list+types for marts.sales_margin_pnl_year (12 cols) == DESCRIBE (12 cols)
+PASS sales_margin_pnl: observed-NULL counts for marts.sales_margin_pnl_year match
+PASS sales_margin_pnl: marts.sales_margin_pnl_year section row count
+PASS sales_margin_pnl: every table has a type section (all 3)
+PASS sales_margin_pnl: 0 views in the file (all materialised)
+PASS customer_revenue_concentration: header version 1.0.0
+PASS customer_revenue_concentration: header checksum prefix 72694309a75878da matches registry
+PASS customer_revenue_concentration: header tests 17 == registry tests_run 17, passed=True
+PASS customer_revenue_concentration: header pins {'core_fact_order_line': '1.0.0'} == registry upstream {'core_fact_order_line': '1.0.0'}
+PASS customer_revenue_concentration: header file path == registry file
+PASS customer_revenue_concentration: marts.customer_concentration_summary actual 11 == registry 11; header 11
+PASS customer_revenue_concentration: marts.customer_concentration_summary header count 11 == registry
+PASS customer_revenue_concentration: marts.customer_revenue_total actual 150000 == registry 150000; header 150000
+PASS customer_revenue_concentration: marts.customer_revenue_total header count 150000 == registry
+PASS customer_revenue_concentration: marts.customer_revenue_year actual 590631 == registry 590631; header 590631
+PASS customer_revenue_concentration: marts.customer_revenue_year header count 590631 == registry
+PASS customer_revenue_concentration: marts.revenue_concentration_rollup actual 245 == registry 245; header 245
+PASS customer_revenue_concentration: marts.revenue_concentration_rollup header count 245 == registry
+PASS customer_revenue_concentration: contract column list+types for marts.customer_revenue_total (22 cols) == DESCRIBE (22 cols)
+PASS customer_revenue_concentration: observed-NULL counts for marts.customer_revenue_total match
+PASS customer_revenue_concentration: marts.customer_revenue_total section row count
+PASS customer_revenue_concentration: contract column list+types for marts.customer_revenue_year (14 cols) == DESCRIBE (14 cols)
+PASS customer_revenue_concentration: observed-NULL counts for marts.customer_revenue_year match
+PASS customer_revenue_concentration: marts.customer_revenue_year section row count
+PASS customer_revenue_concentration: contract column list+types for marts.customer_concentration_summary (5 cols) == DESCRIBE (5 cols)
+PASS customer_revenue_concentration: observed-NULL counts for marts.customer_concentration_summary match
+PASS customer_revenue_concentration: marts.customer_concentration_summary section row count
+PASS customer_revenue_concentration: contract column list+types for marts.revenue_concentration_rollup (11 cols) == DESCRIBE (11 cols)
+PASS customer_revenue_concentration: observed-NULL counts for marts.revenue_concentration_rollup match
+PASS customer_revenue_concentration: marts.revenue_concentration_rollup section row count
+PASS customer_revenue_concentration: every table has a type section (all 4)
+PASS customer_revenue_concentration: 0 views in the file (all materialised)
+PASS order_backlog: header version 1.0.0
+PASS order_backlog: header checksum prefix f6eecb2623319cc7 matches registry
+PASS order_backlog: header tests 21 == registry tests_run 21, passed=True
+PASS order_backlog: header pins {'core_fact_order_line': '1.0.0'} == registry upstream {'core_fact_order_line': '1.0.0'}
+PASS order_backlog: header file path == registry file
+PASS order_backlog: marts.order_backlog actual 28576 == registry 28576; header 28576
+PASS order_backlog: marts.order_backlog header count 28576 == registry
+PASS order_backlog: marts.order_backlog_by_ship_month actual 48 == registry 48; header 48
+PASS order_backlog: marts.order_backlog_by_ship_month header count 48 == registry
+PASS order_backlog: marts.order_backlog_by_supplier_shipmode actual 132037 == registry 132037; header 132037
+PASS order_backlog: marts.order_backlog_by_supplier_shipmode header count 132037 == registry
+PASS order_backlog: marts.order_fulfillment_by_cohort actual 81 == registry 81; header 81
+PASS order_backlog: marts.order_fulfillment_by_cohort header count 81 == registry
+PASS order_backlog: marts.order_status_summary actual 3 == registry 3; header 3
+PASS order_backlog: marts.order_status_summary header count 3 == registry
+PASS order_backlog: contract column list+types for marts.order_backlog (17 cols) == DESCRIBE (17 cols)
+PASS order_backlog: observed-NULL counts for marts.order_backlog match
+PASS order_backlog: marts.order_backlog section row count
+PASS order_backlog: contract column list+types for marts.order_backlog_by_supplier_shipmode (11 cols) == DESCRIBE (11 cols)
+PASS order_backlog: observed-NULL counts for marts.order_backlog_by_supplier_shipmode match
+PASS order_backlog: marts.order_backlog_by_supplier_shipmode section row count
+PASS order_backlog: contract column list+types for marts.order_backlog_by_ship_month (7 cols) == DESCRIBE (7 cols)
+PASS order_backlog: observed-NULL counts for marts.order_backlog_by_ship_month match
+PASS order_backlog: marts.order_backlog_by_ship_month section row count
+PASS order_backlog: contract column list+types for marts.order_status_summary (6 cols) == DESCRIBE (6 cols)
+PASS order_backlog: observed-NULL counts for marts.order_status_summary match
+PASS order_backlog: marts.order_status_summary section row count
+PASS order_backlog: contract column list+types for marts.order_fulfillment_by_cohort (6 cols) == DESCRIBE (6 cols)
+PASS order_backlog: observed-NULL counts for marts.order_fulfillment_by_cohort match
+PASS order_backlog: marts.order_fulfillment_by_cohort section row count
+PASS order_backlog: every table has a type section (all 5)
+PASS order_backlog: 0 views in the file (all materialised)
+PASS ops_delivery_performance: header version 1.0.0
+PASS ops_delivery_performance: header checksum prefix b8bc3a533ebb577d matches registry
+PASS ops_delivery_performance: header tests 13 == registry tests_run 13, passed=True
+PASS ops_delivery_performance: header pins {'core_fact_order_line': '1.0.0'} == registry upstream {'core_fact_order_line': '1.0.0'}
+PASS ops_delivery_performance: header file path == registry file
+PASS ops_delivery_performance: ops.delivery_performance actual 69996 == registry 69996; header 69996
+PASS ops_delivery_performance: ops.delivery_performance header count 69996 == registry
+PASS ops_delivery_performance: ops.supplier_delivery_scorecard actual 10000 == registry 10000; header 10000
+PASS ops_delivery_performance: ops.supplier_delivery_scorecard header count 10000 == registry
+PASS ops_delivery_performance: contract column list+types for ops.delivery_performance (20 cols) == DESCRIBE (20 cols)
+PASS ops_delivery_performance: observed-NULL counts for ops.delivery_performance match
+PASS ops_delivery_performance: ops.delivery_performance section row count
+PASS ops_delivery_performance: contract column list+types for ops.supplier_delivery_scorecard (15 cols) == DESCRIBE (15 cols)
+PASS ops_delivery_performance: observed-NULL counts for ops.supplier_delivery_scorecard match
+PASS ops_delivery_performance: ops.supplier_delivery_scorecard section row count
+PASS ops_delivery_performance: every table has a type section (all 2)
+PASS ops_delivery_performance: 0 views in the file (all materialised)
+PASS ops_inventory_supply_coverage: header version 1.0.0
+PASS ops_inventory_supply_coverage: header checksum prefix 553102571185e144 matches registry
+PASS ops_inventory_supply_coverage: header tests 12 == registry tests_run 12, passed=True
+PASS ops_inventory_supply_coverage: header pins {'core_fact_order_line': '1.0.0'} == registry upstream {'core_fact_order_line': '1.0.0'}
+PASS ops_inventory_supply_coverage: header file path == registry file
+PASS ops_inventory_supply_coverage: ops.inventory_supply_coverage actual 800000 == registry 800000; header 800000
+PASS ops_inventory_supply_coverage: ops.inventory_supply_coverage header count 800000 == registry
+PASS ops_inventory_supply_coverage: ops.inventory_supply_coverage_supplier actual 10000 == registry 10000; header 10000
+PASS ops_inventory_supply_coverage: ops.inventory_supply_coverage_supplier header count 10000 == registry
+PASS ops_inventory_supply_coverage: contract column list+types for ops.inventory_supply_coverage (24 cols) == DESCRIBE (24 cols)
+PASS ops_inventory_supply_coverage: observed-NULL counts for ops.inventory_supply_coverage match
+PASS ops_inventory_supply_coverage: ops.inventory_supply_coverage section row count
+PASS ops_inventory_supply_coverage: contract column list+types for ops.inventory_supply_coverage_supplier (19 cols) == DESCRIBE (19 cols)
+PASS ops_inventory_supply_coverage: observed-NULL counts for ops.inventory_supply_coverage_supplier match
+PASS ops_inventory_supply_coverage: ops.inventory_supply_coverage_supplier section row count
+PASS ops_inventory_supply_coverage: every table has a type section (all 2)
+PASS ops_inventory_supply_coverage: 0 views in the file (all materialised)
+FAILS 1

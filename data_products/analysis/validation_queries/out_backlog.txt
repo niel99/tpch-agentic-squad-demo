@@ -1,0 +1,183 @@
+## C1 raw status counts
+SELECT o_orderstatus, count(*) FROM raw.orders GROUP BY 1 ORDER BY 1
+['o_orderstatus', 'count_star()']
+('F', 729413)
+('O', 732044)
+('P', 38543)
+
+## C1b mart status
+SELECT * FROM marts.order_status_summary ORDER BY 1
+['order_status', 'order_count', 'orders_violating_status_rule', 'order_net_revenue', 'total_backlog_share', 'pre_cutoff_backlog_share']
+('F', 729413, 0, Decimal('105483564127.1350'), 0.5006349314211714, 0.025269726055301558)
+('O', 732044, 0, Decimal('105782648849.3017'), 0.5006349314211714, 0.025269726055301558)
+('P', 38543, 0, Decimal('6836010908.5634'), 0.5006349314211714, 0.025269726055301558)
+
+## C2 raw status rule from lines
+WITH o AS (SELECT l_orderkey k, bool_and(l_linestatus='F') allF, bool_and(l_linestatus='O') allO FROM raw.lineitem GROUP BY 1)
+SELECT o_orderstatus, count(*) n, count(*) FILTER (WHERE (o_orderstatus='F' AND NOT allF) OR (o_orderstatus='O' AND NOT allO) OR (o_orderstatus='P' AND (allF OR allO))) violations FROM raw.orders JOIN o ON k=o_orderkey GROUP BY 1 ORDER BY 1
+['o_orderstatus', 'n', 'violations']
+('F', 729413, 0)
+('O', 732044, 0)
+('P', 38543, 0)
+
+## C3 raw open lines
+SELECT count(*) lines, sum(l_extendedprice*(1-l_discount)) net, sum(l_quantity) units, count(*) FILTER (WHERE l_returnflag<>'N') nonN, count(*) FILTER (WHERE l_shipdate<=DATE '1995-06-17') open_shipped_before, count(DISTINCT l_orderkey) orders FROM raw.lineitem WHERE l_linestatus='O'
+['lines', 'net', 'units', 'nonN', 'open_shipped_before', 'orders']
+(3004998, Decimal('109189591897.4720'), Decimal('76633518.00'), 0, 0, 770587)
+
+## C3b raw closed lines with ship after cutoff
+SELECT count(*) FILTER (WHERE l_linestatus='F' AND l_shipdate>DATE '1995-06-17') f_after, count(*) FILTER (WHERE l_linestatus='O' AND l_shipdate<=DATE '1995-06-17') o_before FROM raw.lineitem
+['f_after', 'o_before']
+(0, 0)
+
+## C4 mart totals
+SELECT sum(backlog_lines) l, sum(backlog_units) u, sum(backlog_net_revenue) n, sum(backlog_estimated_supply_cost) c, sum(backlog_margin) m, count(*) rows, count(DISTINCT (order_month,customer_nation,market_segment,order_priority,backlog_scope,age_bucket)) pk, min(as_of_date), max(as_of_date) FROM marts.order_backlog
+['l', 'u', 'n', 'c', 'm', 'rows', 'pk', 'min(as_of_date)', 'max(as_of_date)']
+(3004998, Decimal('76633518.00'), Decimal('109189591897.4720'), Decimal('38329228028.9400'), Decimal('70860363868.5320'), 28576, 28576, datetime.date(1995, 6, 17), datetime.date(1995, 6, 17))
+
+## C4b raw backlog cost/margin
+SELECT sum(l_quantity*ps_supplycost) c, sum(l_extendedprice*(1-l_discount)-l_quantity*ps_supplycost) m FROM raw.lineitem JOIN raw.partsupp ON ps_partkey=l_partkey AND ps_suppkey=l_suppkey WHERE l_linestatus='O'
+['c', 'm']
+(Decimal('38329228028.9400'), Decimal('70860363868.5320'))
+
+## C5 buckets mart
+SELECT backlog_scope, age_bucket, sum(backlog_lines) l, sum(backlog_net_revenue) n FROM marts.order_backlog GROUP BY 1,2 ORDER BY 1,2
+['backlog_scope', 'age_bucket', 'l', 'n']
+('post_cutoff_artifact', 'post_cutoff', 2853383, Decimal('103678208447.8460'))
+('pre_cutoff', '0-30', 68065, Decimal('2476627792.7562'))
+('pre_cutoff', '31-90', 74007, Decimal('2685631578.6052'))
+('pre_cutoff', '91-180', 9543, Decimal('349124078.2646'))
+
+## C5b buckets raw independent (age to 1995-06-17; post-cutoff separate)
+SELECT CASE WHEN o_orderdate>DATE '1995-06-17' THEN 'post_cutoff_artifact|post_cutoff' WHEN DATE '1995-06-17'-o_orderdate<=30 THEN 'pre_cutoff|0-30' WHEN DATE '1995-06-17'-o_orderdate<=90 THEN 'pre_cutoff|31-90' WHEN DATE '1995-06-17'-o_orderdate<=180 THEN 'pre_cutoff|91-180' WHEN DATE '1995-06-17'-o_orderdate<=365 THEN 'pre_cutoff|181-365' ELSE 'pre_cutoff|>365' END b, count(*) l, sum(l_extendedprice*(1-l_discount)) n FROM raw.lineitem JOIN raw.orders ON o_orderkey=l_orderkey WHERE l_linestatus='O' GROUP BY 1 ORDER BY 1
+['b', 'l', 'n']
+('post_cutoff_artifact|post_cutoff', 2853383, Decimal('103678208447.8460'))
+('pre_cutoff|0-30', 68065, Decimal('2476627792.7562'))
+('pre_cutoff|31-90', 74007, Decimal('2685631578.6052'))
+('pre_cutoff|91-180', 9543, Decimal('349124078.2646'))
+
+## C6 post vs pre cutoff
+SELECT o_orderdate>DATE '1995-06-17' after, count(*) l, count(DISTINCT o_orderkey) orders, sum(l_extendedprice*(1-l_discount)) n FROM raw.lineitem JOIN raw.orders ON o_orderkey=l_orderkey WHERE l_linestatus='O' GROUP BY 1
+['after', 'l', 'orders', 'n']
+(False, 151615, 57280, Decimal('5511383449.6260'))
+(True, 2853383, 713307, Decimal('103678208447.8460'))
+
+## C6b open lines by order year
+SELECT year(o_orderdate) y, count(*) FILTER (WHERE l_linestatus='O') open_l, count(*) l, round(count(*) FILTER (WHERE l_linestatus='O')/count(*),3) open_pct FROM raw.lineitem JOIN raw.orders ON o_orderkey=l_orderkey GROUP BY 1 ORDER BY 1
+['y', 'open_l', 'l', 'open_pct']
+(1992, 0, 907994, 0.0)
+(1993, 0, 908238, 0.0)
+(1994, 0, 910519, 0.0)
+(1995, 644461, 913927, 0.705)
+(1996, 915491, 915491, 1.0)
+(1997, 910019, 910019, 1.0)
+(1998, 535027, 535027, 1.0)
+
+## C6c order-date range of open lines; ship range
+SELECT min(o_orderdate), max(o_orderdate), min(l_shipdate), max(l_shipdate) FROM raw.lineitem JOIN raw.orders ON o_orderkey=l_orderkey WHERE l_linestatus='O'
+['min(o_orderdate)', 'max(o_orderdate)', 'min(l_shipdate)', 'max(l_shipdate)']
+(datetime.date(1995, 2, 17), datetime.date(1998, 8, 2), datetime.date(1995, 6, 18), datetime.date(1998, 12, 1))
+
+## C6d closed lines max ship
+SELECT max(l_shipdate) FROM raw.lineitem WHERE l_linestatus='F'
+['max(l_shipdate)']
+(datetime.date(1995, 6, 17),)
+
+## C6e orders dated after cutoff that have F lines
+SELECT count(*) FROM raw.lineitem JOIN raw.orders ON o_orderkey=l_orderkey WHERE o_orderdate>DATE '1995-06-17' AND l_linestatus='F'
+['count_star()']
+(0,)
+
+## C7 ship month mart vs raw
+SELECT (SELECT sum(backlog_net_revenue) FROM marts.order_backlog_by_ship_month) m, (SELECT sum(backlog_lines) FROM marts.order_backlog_by_ship_month) l, (SELECT min(expected_ship_month) FROM marts.order_backlog_by_ship_month) mn, (SELECT max(expected_ship_month) FROM marts.order_backlog_by_ship_month) mx
+['m', 'l', 'mn', 'mx']
+(Decimal('109189591897.4720'), 3004998, datetime.date(1995, 6, 1), datetime.date(1998, 12, 1))
+
+## C8 fulfillment cohort
+SELECT order_month, lines, fulfillment_rate FROM marts.order_fulfillment_by_cohort WHERE order_month IN ('1992-01-01','1994-12-01','1995-05-01','1995-06-01','1995-07-01','1995-08-01','1996-01-01','1998-08-01') ORDER BY 1
+['order_month', 'lines', 'fulfillment_rate']
+(datetime.date(1992, 1, 1), 77440, 1.0)
+(datetime.date(1994, 12, 1), 77786, 1.0)
+(datetime.date(1995, 5, 1), 76770, 0.26781294776605447)
+(datetime.date(1995, 6, 1), 42494, 0.06483268226102508)
+(datetime.date(1995, 6, 1), 33036, 0.0)
+(datetime.date(1995, 7, 1), 77978, 0.0)
+(datetime.date(1995, 8, 1), 77977, 0.0)
+(datetime.date(1996, 1, 1), 76859, 0.0)
+(datetime.date(1998, 8, 1), 4783, 0.0)
+
+## C8b cohorts fulfilled rate extremes
+SELECT count(*) FILTER (WHERE fulfillment_rate=1) full1, count(*) FILTER (WHERE fulfillment_rate=0) zero, count(*) FILTER (WHERE fulfillment_rate BETWEEN 0.001 AND 0.999) mixed, count(*) FROM marts.order_fulfillment_by_cohort
+['full1', 'zero', 'mixed', 'count_star()']
+(37, 39, 5, 81)
+
+## C9 backlog share, backlog margin pct
+SELECT sum(backlog_net_revenue)/(SELECT sum(net_revenue) FROM marts.sales_margin_pnl) share, sum(backlog_margin)/sum(backlog_net_revenue) pct FROM marts.order_backlog
+['share', 'pct']
+(0.5006349314211714, 0.64896628549605)
+
+## C10 per-status backlog lines
+SELECT o_orderstatus, count(*) FILTER (WHERE l_linestatus='O') open_lines, sum(l_extendedprice*(1-l_discount)) FILTER (WHERE l_linestatus='O') open_net FROM raw.lineitem JOIN raw.orders ON o_orderkey=l_orderkey GROUP BY 1 ORDER BY 1
+['o_orderstatus', 'open_lines', 'open_net']
+('F', 0, None)
+('O', 2911119, Decimal('105782648849.3017'))
+('P', 93879, Decimal('3406943048.1703'))
+
+## C11 mart backlog_orders_non_additive summed vs distinct
+SELECT (SELECT sum(backlog_orders_non_additive) FROM marts.order_backlog) summed, (SELECT count(DISTINCT l_orderkey) FROM raw.lineitem WHERE l_linestatus='O') distinct_orders, (SELECT count(*) FROM raw.orders WHERE o_orderstatus IN ('O','P')) op
+['summed', 'distinct_orders', 'op']
+(770587, 770587, 770587)
+
+## C12 age of pre-cutoff-open vs as_of
+SELECT min(DATE '1995-06-17'-o_orderdate), max(DATE '1995-06-17'-o_orderdate), count(*) FROM raw.lineitem JOIN raw.orders ON o_orderkey=l_orderkey WHERE l_linestatus='O' AND o_orderdate<=DATE '1995-06-17'
+["min((CAST('1995-06-17' AS DATE) - o_orderdate))", "max((CAST('1995-06-17' AS DATE) - o_orderdate))", 'count_star()']
+(0, 120, 151615)
+
+## C13 age to as_of buckets (alt)
+SELECT CASE WHEN a<0 THEN 'negative' WHEN a<=30 THEN '0-30' WHEN a<=90 THEN '31-90' WHEN a<=180 THEN '91-180' WHEN a<=365 THEN '181-365' ELSE '>365' END b, count(*), sum(n) FROM (SELECT DATE '1995-06-17'-o_orderdate a, l_extendedprice*(1-l_discount) n FROM raw.lineitem JOIN raw.orders ON o_orderkey=l_orderkey WHERE l_linestatus='O') GROUP BY 1 ORDER BY 1
+['b', 'count_star()', 'sum(n)']
+('0-30', 68065, Decimal('2476627792.7562'))
+('31-90', 74007, Decimal('2685631578.6052'))
+('91-180', 9543, Decimal('349124078.2646'))
+('negative', 2853383, Decimal('103678208447.8460'))
+
+## C14 scope totals mart vs raw (order_backlog)
+WITH r AS (SELECT CASE WHEN o_orderdate>DATE '1995-06-17' THEN 'post_cutoff_artifact' ELSE 'pre_cutoff' END s, count(*) l, count(DISTINCT o_orderkey) orders, sum(l_quantity) u, sum(l_extendedprice*(1-l_discount)) n, sum(l_extendedprice*(1-l_discount)-l_quantity*ps_supplycost) m FROM raw.lineitem JOIN raw.orders ON o_orderkey=l_orderkey JOIN raw.partsupp ON ps_partkey=l_partkey AND ps_suppkey=l_suppkey WHERE l_linestatus='O' GROUP BY 1),
+m AS (SELECT backlog_scope s, sum(backlog_lines) l, sum(backlog_orders_non_additive) orders, sum(backlog_units) u, sum(backlog_net_revenue) n, sum(backlog_margin) m FROM marts.order_backlog GROUP BY 1)
+SELECT r.s, m.l-r.l dl, m.orders-r.orders dord, m.u-r.u du, m.n-r.n dn, m.m-r.m dm, m.n mart_net FROM r JOIN m USING (s) ORDER BY 1
+['s', 'dl', 'dord', 'du', 'dn', 'dm', 'mart_net']
+('post_cutoff_artifact', 0, 0, Decimal('0.00'), Decimal('0.0000'), Decimal('0.0000'), Decimal('103678208447.8460'))
+('pre_cutoff', 0, 0, Decimal('0.00'), Decimal('0.0000'), Decimal('0.0000'), Decimal('5511383449.6260'))
+
+## C15 age_days_vs_as_of range per scope and line-weighted avg vs raw
+WITH r AS (SELECT CASE WHEN o_orderdate>DATE '1995-06-17' THEN 'post_cutoff_artifact' ELSE 'pre_cutoff' END s, avg(DATE '1995-06-17'-o_orderdate) a, min(DATE '1995-06-17'-o_orderdate) mn, max(DATE '1995-06-17'-o_orderdate) mx FROM raw.lineitem JOIN raw.orders ON o_orderkey=l_orderkey WHERE l_linestatus='O' GROUP BY 1),
+m AS (SELECT backlog_scope s, sum(age_days_vs_as_of*backlog_lines)/sum(backlog_lines) a, min(age_days_vs_as_of_min) mn, max(age_days_vs_as_of_max) mx FROM marts.order_backlog GROUP BY 1)
+SELECT r.s, r.a raw_avg, m.a mart_avg, r.mn, m.mn mart_mn, r.mx, m.mx mart_mx FROM r JOIN m USING (s) ORDER BY 1
+['s', 'raw_avg', 'mart_avg', 'mn', 'mart_mn', 'mx', 'mart_mx']
+('post_cutoff_artifact', -571.2743136830912, -571.2743136830912, -1142, -1142, -1, -1)
+('pre_cutoff', 39.95216172542295, 39.95216172542295, 0, 0, 120, 120)
+
+## C16 companion supplier x shipmode reconciliation per scope
+WITH r AS (SELECT CASE WHEN o_orderdate>DATE '1995-06-17' THEN 'post_cutoff_artifact' ELSE 'pre_cutoff' END s, count(*) l, sum(l_quantity) u, sum(l_extendedprice*(1-l_discount)) n, sum(l_extendedprice*(1-l_discount)-l_quantity*ps_supplycost) m FROM raw.lineitem JOIN raw.orders ON o_orderkey=l_orderkey JOIN raw.partsupp ON ps_partkey=l_partkey AND ps_suppkey=l_suppkey WHERE l_linestatus='O' GROUP BY 1),
+m AS (SELECT backlog_scope s, sum(backlog_lines) l, sum(backlog_units) u, sum(backlog_net_revenue) n, sum(backlog_margin) m, count(*) rows, count(DISTINCT (supplier_key,ship_mode)) pairs FROM marts.order_backlog_by_supplier_shipmode GROUP BY 1)
+SELECT r.s, m.l-r.l dl, m.u-r.u du, m.n-r.n dn, m.m-r.m dm, m.rows FROM r JOIN m USING (s) ORDER BY 1
+['s', 'dl', 'du', 'dn', 'dm', 'rows']
+('post_cutoff_artifact', 0, Decimal('0.00'), Decimal('0.0000'), Decimal('0.0000'), 70000)
+('pre_cutoff', 0, Decimal('0.00'), Decimal('0.0000'), Decimal('0.0000'), 62037)
+
+## C16b companion by ship mode and supplier region vs raw (diff)
+WITH r AS (SELECT l_shipmode sm, rg.r_name rn, sum(l_extendedprice*(1-l_discount)) n FROM raw.lineitem JOIN raw.supplier ON s_suppkey=l_suppkey JOIN raw.nation ON n_nationkey=s_nationkey JOIN raw.region rg ON r_regionkey=n_regionkey WHERE l_linestatus='O' GROUP BY 1,2)
+SELECT count(*) cells, max(abs(m.n-r.n)) maxdiff FROM (SELECT ship_mode sm, supplier_region rn, sum(backlog_net_revenue) n FROM marts.order_backlog_by_supplier_shipmode GROUP BY 1,2) m JOIN r USING (sm,rn)
+['cells', 'maxdiff']
+(35, Decimal('0.0000'))
+
+## C17 ship-month and cohort tables per scope vs raw
+SELECT (SELECT string_agg(backlog_scope||':'||round(s/1e9,3)::VARCHAR, ' ') FROM (SELECT backlog_scope, sum(backlog_net_revenue) s FROM marts.order_backlog_by_ship_month GROUP BY 1 ORDER BY 1)) ship_month_scopes, (SELECT string_agg(backlog_scope||':'||l, ' ') FROM (SELECT backlog_scope, sum(lines-closed_lines) l FROM marts.order_fulfillment_by_cohort GROUP BY 1 ORDER BY 1)) cohort_open_lines, (SELECT count(*) FROM marts.order_backlog_by_ship_month WHERE as_of_date IS NULL) null_asof1, (SELECT count(*) FROM marts.order_fulfillment_by_cohort WHERE as_of_date IS NULL) null_asof2
+['ship_month_scopes', 'cohort_open_lines', 'null_asof1', 'null_asof2']
+('post_cutoff_artifact:103.678 pre_cutoff:5.511', 'post_cutoff_artifact:2853383 pre_cutoff:151615', 0, 0)
+
+## C18 no removed columns; bucket vocabulary
+SELECT (SELECT count(*) FROM information_schema.columns WHERE table_schema='marts' AND column_name IN ('age_basis_date','order_after_cutoff_flag','backlog_orders','exposure_proxy')) stale_cols, (SELECT string_agg(DISTINCT age_bucket, ',') FROM marts.order_backlog) buckets, (SELECT count(*) FROM marts.order_backlog WHERE (backlog_scope='post_cutoff_artifact') <> (age_bucket='post_cutoff')) scope_bucket_mismatch
+['stale_cols', 'buckets', 'scope_bucket_mismatch']
+(0, '0-30,31-90,post_cutoff,91-180', 0)
+

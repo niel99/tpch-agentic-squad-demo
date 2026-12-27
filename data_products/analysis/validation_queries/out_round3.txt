@@ -1,0 +1,109 @@
+## R1a P&L totals
+SELECT count(*) rows, sum(line_count) lines, sum(net_revenue) net, sum(estimated_supply_cost) cost, sum(gross_margin) margin FROM marts.sales_margin_pnl
+['rows', 'lines', 'net', 'cost', 'margin']
+(4304239, 6001215, Decimal('218102223885.0001'), Decimal('76587390310.9300'), Decimal('141514833574.0701'))
+
+## R1a-raw
+SELECT count(*) lines, sum(l_extendedprice*(1-l_discount)) net, sum(l_quantity*ps_supplycost) cost FROM raw.lineitem JOIN raw.partsupp ON ps_partkey=l_partkey AND ps_suppkey=l_suppkey
+['lines', 'net', 'cost']
+(6001215, Decimal('218102223885.0001'), Decimal('76587390310.9300'))
+
+## R1b backlog scopes
+SELECT backlog_scope, sum(backlog_lines) lines, sum(backlog_net_revenue) net FROM marts.order_backlog GROUP BY 1 ORDER BY 1
+['backlog_scope', 'lines', 'net']
+('post_cutoff_artifact', 2853383, Decimal('103678208447.8460'))
+('pre_cutoff', 151615, Decimal('5511383449.6260'))
+
+## R1b-raw
+SELECT CASE WHEN o_orderdate<=DATE '1995-06-17' THEN 'pre_cutoff' ELSE 'post_cutoff_artifact' END sc, count(*) lines, sum(l_extendedprice*(1-l_discount)) net FROM raw.lineitem JOIN raw.orders ON o_orderkey=l_orderkey WHERE l_linestatus='O' GROUP BY 1 ORDER BY 1
+['sc', 'lines', 'net']
+('post_cutoff_artifact', 2853383, Decimal('103678208447.8460'))
+('pre_cutoff', 151615, Decimal('5511383449.6260'))
+
+## R1c top decile (mart)
+SELECT metric, value_ratio FROM marts.customer_concentration_summary WHERE metric LIKE '%decile%'
+['metric', 'value_ratio']
+('top_decile_of_all_150k_customers', 0.26169220054170095)
+('top_decile_of_ordering_customers', 0.18376286136305842)
+
+## R1c-raw top decile of ordering customers, 10,000 customers, ties by custkey
+WITH r AS (SELECT o_custkey k, sum(l_extendedprice*(1-l_discount)) n FROM raw.orders JOIN raw.lineitem ON l_orderkey=o_orderkey GROUP BY 1), t AS (SELECT k,n,row_number() OVER (ORDER BY n DESC,k) rk FROM r), c AS (SELECT ceil(count(*)*0.1) cut, count(*) ordering FROM r) SELECT ordering, cut, (SELECT sum(n) FROM t WHERE rk<=cut)/(SELECT sum(n) FROM t) share FROM c
+['ordering', 'cut', 'share']
+(99996, Decimal('10000'), 0.18376286136305842)
+
+## R1d pre_cutoff_backlog_share (mart)
+SELECT * FROM marts.order_status_summary ORDER BY 1
+['order_status', 'order_count', 'orders_violating_status_rule', 'order_net_revenue', 'total_backlog_share', 'pre_cutoff_backlog_share']
+('F', 729413, 0, Decimal('105483564127.1350'), 0.5006349314211714, 0.025269726055301558)
+('O', 732044, 0, Decimal('105782648849.3017'), 0.5006349314211714, 0.025269726055301558)
+('P', 38543, 0, Decimal('6836010908.5634'), 0.5006349314211714, 0.025269726055301558)
+
+## R1d-raw expected
+SELECT sum(l_extendedprice*(1-l_discount)) FILTER (WHERE l_linestatus='O' AND o_orderdate<=DATE '1995-06-17') / sum(l_extendedprice*(1-l_discount)) pre_share, sum(l_extendedprice*(1-l_discount)) FILTER (WHERE l_linestatus='O') / sum(l_extendedprice*(1-l_discount)) total_share FROM raw.lineitem JOIN raw.orders ON o_orderkey=l_orderkey
+['pre_share', 'total_share']
+(0.025269726055301558, 0.5006349314211714)
+
+## R2a sales_margin_pnl_month vs raw (grain order month): max abs diff net / lines / distinct orders
+WITH r AS (SELECT date_trunc('month',o_orderdate)::DATE m, count(*) lines, sum(l_extendedprice*(1-l_discount)) net, count(DISTINCT o_orderkey) ords FROM raw.lineitem JOIN raw.orders ON o_orderkey=l_orderkey GROUP BY 1)
+SELECT count(*) n_months, (SELECT count(*) FROM r) raw_months, max(abs(p.net_revenue-r.net)) dnet, max(abs(p.line_count-r.lines)) dlines, max(abs(p.order_count-r.ords)) dords FROM marts.sales_margin_pnl_month p JOIN r ON r.m=p.order_month
+['n_months', 'raw_months', 'dnet', 'dlines', 'dords']
+(80, 80, Decimal('0.0000'), 0, 0)
+
+## R2b sales_margin_pnl_year vs raw (order year)
+WITH r AS (SELECT year(o_orderdate) y, count(*) lines, sum(l_extendedprice*(1-l_discount)) net, count(DISTINCT o_orderkey) ords FROM raw.lineitem JOIN raw.orders ON o_orderkey=l_orderkey GROUP BY 1)
+SELECT count(*), max(abs(p.net_revenue-r.net)), max(abs(p.line_count-r.lines)), max(abs(p.order_count-r.ords)) FROM marts.sales_margin_pnl_year p JOIN r ON r.y=p.order_year
+['count_star()', 'max(abs((p.net_revenue - r.net)))', 'max(abs((p.line_count - r.lines)))', 'max(abs((p.order_count - r.ords)))']
+(7, Decimal('0.0000'), 0, 0)
+
+## R2c order_fulfillment_by_cohort vs raw (order_month x scope: open and closed lines)
+WITH r AS (SELECT date_trunc('month',o_orderdate)::DATE m, CASE WHEN o_orderdate<=DATE '1995-06-17' THEN 'pre_cutoff' ELSE 'post_cutoff_artifact' END sc, count(*) lines, count(*) FILTER (WHERE l_linestatus='F') closed FROM raw.lineitem JOIN raw.orders ON o_orderkey=l_orderkey GROUP BY 1,2)
+SELECT count(*) mart_rows, (SELECT count(*) FROM r) raw_rows FROM marts.order_fulfillment_by_cohort
+['mart_rows', 'raw_rows']
+(81, 81)
+
+## R2c-cols
+DESCRIBE marts.order_fulfillment_by_cohort
+['column_name', 'column_type', 'null', 'key', 'default', 'extra']
+('as_of_date', 'DATE', 'YES', None, None, None)
+('order_month', 'DATE', 'YES', None, None, None)
+('backlog_scope', 'VARCHAR', 'YES', None, None, None)
+('lines', 'BIGINT', 'YES', None, None, None)
+('closed_lines', 'BIGINT', 'YES', None, None, None)
+('fulfillment_rate', 'DOUBLE', 'YES', None, None, None)
+
+## R2d customer_revenue_total vs raw per customer (net, orders)
+WITH r AS (SELECT o_custkey k, sum(l_extendedprice*(1-l_discount)) n, count(DISTINCT o_orderkey) ords FROM raw.orders JOIN raw.lineitem ON l_orderkey=o_orderkey GROUP BY 1)
+SELECT count(*), max(abs(coalesce(r.n,0)-t.net_revenue)), max(abs(coalesce(r.ords,0)-t.order_count)) FROM marts.customer_revenue_total t LEFT JOIN r ON r.k=t.customer_key
+['count_star()', 'max(abs((COALESCE(r.n, 0) - t.net_revenue)))', 'max(abs((COALESCE(r.ords, 0) - t.order_count)))']
+(150000, Decimal('0.0000'), 0)
+
+## R2e all store files: table/view inventory
+SELECT database_name, count(*) tables FROM duckdb_tables() WHERE database_name NOT IN ('memory','raw','system','temp') GROUP BY 1 ORDER BY 1
+['database_name', 'tables']
+('core_fact_order_line', 7)
+('customer_revenue_concentration', 4)
+('ops_delivery_performance', 2)
+('ops_inventory_supply_coverage', 2)
+('order_backlog', 5)
+('sales_margin_pnl', 3)
+('stg_tpch', 8)
+
+## R2e views in store files
+SELECT database_name, count(*) FROM duckdb_views() WHERE NOT internal AND database_name NOT IN ('memory','raw','system','temp') GROUP BY 1
+['database_name', 'count_star()']
+
+## R3a rollup columns
+DESCRIBE marts.revenue_concentration_rollup
+['column_name', 'column_type', 'null', 'key', 'default', 'extra']
+('dimension', 'VARCHAR', 'YES', None, None, None)
+('member', 'VARCHAR', 'YES', None, None, None)
+('order_year', 'INTEGER', 'YES', None, None, None)
+('is_partial_year', 'BOOLEAN', 'YES', None, None, None)
+('net_revenue', 'DECIMAL(38,4)', 'YES', None, None, None)
+('customer_count_active', 'BIGINT', 'YES', None, None, None)
+('order_count', 'BIGINT', 'YES', None, None, None)
+('revenue_share', 'DOUBLE', 'YES', None, None, None)
+('hhi_of_dimension_year', 'DOUBLE', 'YES', None, None, None)
+('avg_order_value', 'DOUBLE', 'YES', None, None, None)
+('orders_per_active_customer', 'DOUBLE', 'YES', None, None, None)
+

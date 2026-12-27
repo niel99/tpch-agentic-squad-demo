@@ -1,0 +1,19 @@
+{
+  "name": "ops_inventory_supply_coverage",
+  "owner": "ops",
+  "layer": "marts",
+  "schemas": [
+    "ops"
+  ],
+  "sql": [
+    "92_mart_ops_inventory_supply_coverage.sql"
+  ],
+  "tests": [
+    "ops_inventory_supply_coverage.sql"
+  ],
+  "deps": [
+    "core_fact_order_line"
+  ],
+  "doc": "Operations inventory / supply coverage by part x supplier + supplier rollup.",
+  "raw": true
+}

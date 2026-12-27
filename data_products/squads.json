@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "squads": {
+    "platform": {
+      "description": "Owns the shared models every squad builds on (staging, conformed core). Takes change requests from product squads; never breaks a pinned consumer.",
+      "members": [
+        "platform-engineer"
+      ]
+    },
+    "finance": {
+      "description": "Owns the finance data products (P&L, customer concentration, backlog).",
+      "members": [
+        "financial-analyst",
+        "data-analyst",
+        "data-engineer"
+      ]
+    },
+    "ops": {
+      "description": "Owns the operations data products (delivery performance, inventory and supply coverage).",
+      "members": [
+        "operations-manager",
+        "ops-data-engineer"
+      ]
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "name": "core_fact_order_line",
+  "owner": "platform",
+  "layer": "core",
+  "schemas": [
+    "core"
+  ],
+  "sql": [
+    "20_core_dims.sql",
+    "30_core_fact_order_line.sql"
+  ],
+  "tests": [
+    "core_fact_order_line.sql",
+    "core_fact_order_line_totalprice.sql"
+  ],
+  "deps": [
+    "stg_tpch"
+  ],
+  "doc": "Conformed dims (customer, supplier, part, partsupp), ref_parameters, fact_order_line (line grain), fact_order (order grain).",
+  "raw": true
+}

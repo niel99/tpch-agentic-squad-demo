@@ -1,0 +1,19 @@
+{
+  "name": "customer_revenue_concentration",
+  "owner": "finance",
+  "layer": "marts",
+  "schemas": [
+    "marts"
+  ],
+  "sql": [
+    "60_mart_customer_revenue_concentration.sql"
+  ],
+  "tests": [
+    "customer_revenue_concentration.sql"
+  ],
+  "deps": [
+    "core_fact_order_line"
+  ],
+  "doc": "Customer revenue totals/years, concentration summary and rollup.",
+  "raw": true
+}

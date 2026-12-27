@@ -1,0 +1,19 @@
+{
+  "name": "order_backlog",
+  "owner": "finance",
+  "layer": "marts",
+  "schemas": [
+    "marts"
+  ],
+  "sql": [
+    "80_mart_order_backlog.sql"
+  ],
+  "tests": [
+    "order_backlog.sql"
+  ],
+  "deps": [
+    "core_fact_order_line"
+  ],
+  "doc": "Open-order backlog and companion tables.",
+  "raw": true
+}

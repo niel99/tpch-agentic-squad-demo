@@ -1,0 +1,369 @@
+{
+  "current_release": "r1",
+  "products": {
+    "core_fact_order_line": {
+      "current": "1.0.0",
+      "description": "Conformed dims (customer, supplier, part, partsupp), ref_parameters, fact_order_line (line grain), fact_order (order grain).",
+      "layer": "core",
+      "owner": "platform",
+      "versions": {
+        "1.0.0": {
+          "build_script": [
+            "sql/20_core_dims.sql",
+            "sql/30_core_fact_order_line.sql"
+          ],
+          "build_seconds": 2.8,
+          "built_at": "2026-12-25T04:40:31Z",
+          "change_notes": "Initial versioned baseline, migrated from finance.duckdb (views materialised as tables)",
+          "checksum_sha256": "9007835acea48f1ee542030436c4f739ff85acb29dc4b8e5414818ee7e5c4ca4",
+          "duckdb_version": "2.0.0",
+          "extra_sql": false,
+          "file": "core/core_fact_order_line/v1.0.0/core_fact_order_line.duckdb",
+          "promoted_at": "2026-12-25T04:40:31Z",
+          "raw_source": {
+            "mtime": 1798171200,
+            "path": "tpch_sf1.duckdb",
+            "size_bytes": 280244224
+          },
+          "row_counts": {
+            "core.dim_customer": 150000,
+            "core.dim_part": 200000,
+            "core.dim_partsupp": 800000,
+            "core.dim_supplier": 10000,
+            "core.fact_order": 1500000,
+            "core.fact_order_line": 6001215,
+            "core.ref_parameters": 1
+          },
+          "size_bytes": 524038144,
+          "sql_hash": "8dcea5d381dff980c36acc5d4a8d31454dcf3b02b33a85a4000e45ba50e132e6",
+          "status": "current",
+          "tests_hash": "916b35cd0e4b7f755afe3529ead2099bd78d78c1c475565aec2ae08d33af4d5e",
+          "tests_passed": true,
+          "tests_run": 19,
+          "tests_skipped": false,
+          "upstream": {
+            "stg_tpch": "1.0.0"
+          },
+          "version": "1.0.0"
+        }
+      }
+    },
+    "customer_revenue_concentration": {
+      "current": "1.0.0",
+      "description": "Customer revenue totals/years, concentration summary and rollup.",
+      "layer": "marts",
+      "owner": "finance",
+      "versions": {
+        "1.0.0": {
+          "build_script": [
+            "sql/60_mart_customer_revenue_concentration.sql"
+          ],
+          "build_seconds": 0.9,
+          "built_at": "2026-12-25T04:40:34Z",
+          "change_notes": "Initial versioned baseline, migrated from finance.duckdb (views materialised as tables)",
+          "checksum_sha256": "72694309a75878daebb6470ea3af598b901731e51d0c29498572e1e00455095d",
+          "duckdb_version": "2.0.0",
+          "extra_sql": false,
+          "file": "marts/customer_revenue_concentration/v1.0.0/customer_revenue_concentration.duckdb",
+          "promoted_at": "2026-12-25T04:40:34Z",
+          "raw_source": {
+            "mtime": 1798171200,
+            "path": "tpch_sf1.duckdb",
+            "size_bytes": 280244224
+          },
+          "row_counts": {
+            "marts.customer_concentration_summary": 11,
+            "marts.customer_revenue_total": 150000,
+            "marts.customer_revenue_year": 590631,
+            "marts.revenue_concentration_rollup": 245
+          },
+          "size_bytes": 48508928,
+          "sql_hash": "c2a8419336db820b3f5f0fb62a5f993448bfec55eed87ababe40866555612cb5",
+          "status": "current",
+          "tests_hash": "1cfd23809bbc19bcc7db4937e6e4ad09cf626e63790f5b72e8a333fb4f6af17b",
+          "tests_passed": true,
+          "tests_run": 17,
+          "tests_skipped": false,
+          "upstream": {
+            "core_fact_order_line": "1.0.0"
+          },
+          "version": "1.0.0"
+        }
+      }
+    },
+    "ops_delivery_performance": {
+      "current": "1.0.0",
+      "description": "Operations delivery performance + supplier scorecard.",
+      "layer": "marts",
+      "owner": "ops",
+      "versions": {
+        "1.0.0": {
+          "build_script": [
+            "sql/90_mart_ops_delivery_performance.sql"
+          ],
+          "build_seconds": 0.3,
+          "built_at": "2026-12-25T04:40:35Z",
+          "change_notes": "Initial versioned baseline, migrated from finance.duckdb (views materialised as tables)",
+          "checksum_sha256": "b8bc3a533ebb577de332c1d18f244344cee48284ca7aa4fbb50324b77282ed97",
+          "duckdb_version": "2.0.0",
+          "extra_sql": false,
+          "file": "marts/ops_delivery_performance/v1.0.0/ops_delivery_performance.duckdb",
+          "promoted_at": "2026-12-25T04:40:35Z",
+          "raw_source": {
+            "mtime": 1798171200,
+            "path": "tpch_sf1.duckdb",
+            "size_bytes": 280244224
+          },
+          "row_counts": {
+            "ops.delivery_performance": 69996,
+            "ops.supplier_delivery_scorecard": 10000
+          },
+          "size_bytes": 3944448,
+          "sql_hash": "811c144381d993a87cf63536bf428bbcc836a60b673f4da15a514663f7c08e1c",
+          "status": "current",
+          "tests_hash": "169cbe0bc3b27ec34bb178be1f8887f719fbb5a7dd5cd1ffbc588b902de73070",
+          "tests_passed": true,
+          "tests_run": 13,
+          "tests_skipped": false,
+          "upstream": {
+            "core_fact_order_line": "1.0.0"
+          },
+          "version": "1.0.0"
+        }
+      }
+    },
+    "ops_inventory_supply_coverage": {
+      "current": "1.1.0",
+      "description": "Operations inventory / supply coverage by part x supplier + supplier rollup.",
+      "layer": "marts",
+      "owner": "ops",
+      "versions": {
+        "1.0.0": {
+          "build_script": [
+            "sql/92_mart_ops_inventory_supply_coverage.sql"
+          ],
+          "build_seconds": 0.8,
+          "built_at": "2026-12-25T04:40:36Z",
+          "change_notes": "Initial versioned baseline, migrated from finance.duckdb (views materialised as tables)",
+          "checksum_sha256": "553102571185e144f62d04603be02f8f701cbd66781c3de172591cdfdecc307e",
+          "duckdb_version": "2.0.0",
+          "extra_sql": false,
+          "file": "marts/ops_inventory_supply_coverage/v1.0.0/ops_inventory_supply_coverage.duckdb",
+          "promoted_at": "2026-12-25T04:40:36Z",
+          "raw_source": {
+            "mtime": 1798171200,
+            "path": "tpch_sf1.duckdb",
+            "size_bytes": 280244224
+          },
+          "row_counts": {
+            "ops.inventory_supply_coverage": 800000,
+            "ops.inventory_supply_coverage_supplier": 10000
+          },
+          "size_bytes": 94384128,
+          "sql_hash": "04c36d311b18b319915b191e8bccfabc9414aeb403361f4555879647144ed141",
+          "status": "published",
+          "tests_hash": "3df0cbc1a0f718f21a7109da18847c5396e527b3b493ffe5d605684af0ba6e0e",
+          "tests_passed": true,
+          "tests_run": 12,
+          "tests_skipped": false,
+          "upstream": {
+            "core_fact_order_line": "1.0.0"
+          },
+          "version": "1.0.0"
+        },
+        "1.1.0": {
+          "build_script": [
+            "sql/92_mart_ops_inventory_supply_coverage.sql"
+          ],
+          "build_seconds": 0.9,
+          "built_at": "2026-12-25T05:22:39Z",
+          "change_notes": "MINOR, additive: add days_of_cover_pctile (0-1 percent_rank of days_of_cover over pairs with non-NULL cover; NULL when cover NULL) to ops.inventory_supply_coverage; all existing columns, flags and the supplier table unchanged (analyst ops_validation request)",
+          "checksum_sha256": "34f1044aba6a8eb5b08ce7dc6c6a93111cf7c8cc0f6a51f84743dc34bdbb50d4",
+          "duckdb_version": "2.0.0",
+          "extra_sql": false,
+          "file": "marts/ops_inventory_supply_coverage/v1.1.0/ops_inventory_supply_coverage.duckdb",
+          "promoted_at": "2026-12-25T05:23:48Z",
+          "raw_source": {
+            "mtime": 1798171200,
+            "path": "tpch_sf1.duckdb",
+            "size_bytes": 280244224
+          },
+          "row_counts": {
+            "ops.inventory_supply_coverage": 800000,
+            "ops.inventory_supply_coverage_supplier": 10000
+          },
+          "size_bytes": 79966208,
+          "sql_hash": "8586314fc42c8645a62fc2c3b224c8a55709ef2dc8a3523342e536ad4434e89c",
+          "status": "current",
+          "tests_hash": "70349c901a1640cd5bcd13f7e10117b713ddf7aea45f9c3f8e653ded01697169",
+          "tests_passed": true,
+          "tests_run": 14,
+          "tests_skipped": false,
+          "upstream": {
+            "core_fact_order_line": "1.0.0"
+          },
+          "version": "1.1.0"
+        }
+      }
+    },
+    "order_backlog": {
+      "current": "1.0.0",
+      "description": "Open-order backlog and companion tables.",
+      "layer": "marts",
+      "owner": "finance",
+      "versions": {
+        "1.0.0": {
+          "build_script": [
+            "sql/80_mart_order_backlog.sql"
+          ],
+          "build_seconds": 0.4,
+          "built_at": "2026-12-25T04:40:35Z",
+          "change_notes": "Initial versioned baseline, migrated from finance.duckdb (views materialised as tables)",
+          "checksum_sha256": "f6eecb2623319cc7e6380a46dee4e1446eab819338886337895d444f0c2a138c",
+          "duckdb_version": "2.0.0",
+          "extra_sql": false,
+          "file": "marts/order_backlog/v1.0.0/order_backlog.duckdb",
+          "promoted_at": "2026-12-25T04:40:35Z",
+          "raw_source": {
+            "mtime": 1798171200,
+            "path": "tpch_sf1.duckdb",
+            "size_bytes": 280244224
+          },
+          "row_counts": {
+            "marts.order_backlog": 28576,
+            "marts.order_backlog_by_ship_month": 48,
+            "marts.order_backlog_by_supplier_shipmode": 132037,
+            "marts.order_fulfillment_by_cohort": 81,
+            "marts.order_status_summary": 3
+          },
+          "size_bytes": 4993024,
+          "sql_hash": "7df83656af4bafe1a3b04bed1a46bcd11c335bc8a807921146785ac9b6671854",
+          "status": "current",
+          "tests_hash": "2403c636413f1c8f03df13bb568a05f7e09b47fac6370dcf654219d1d51e4116",
+          "tests_passed": true,
+          "tests_run": 21,
+          "tests_skipped": false,
+          "upstream": {
+            "core_fact_order_line": "1.0.0"
+          },
+          "version": "1.0.0"
+        }
+      }
+    },
+    "sales_margin_pnl": {
+      "current": "1.0.0",
+      "description": "Sales and margin P&L mart + month/year rollups.",
+      "layer": "marts",
+      "owner": "finance",
+      "versions": {
+        "1.0.0": {
+          "build_script": [
+            "sql/40_mart_sales_margin_pnl.sql"
+          ],
+          "build_seconds": 2.1,
+          "built_at": "2026-12-25T04:40:33Z",
+          "change_notes": "Initial versioned baseline, migrated from finance.duckdb (views materialised as tables)",
+          "checksum_sha256": "1b4ee3c06c17ee84cdf9f6bb07c16adb2c04ef8c27b757a470431eca4a31aedd",
+          "duckdb_version": "2.0.0",
+          "extra_sql": false,
+          "file": "marts/sales_margin_pnl/v1.0.0/sales_margin_pnl.duckdb",
+          "promoted_at": "2026-12-25T04:40:33Z",
+          "raw_source": {
+            "mtime": 1798171200,
+            "path": "tpch_sf1.duckdb",
+            "size_bytes": 280244224
+          },
+          "row_counts": {
+            "marts.sales_margin_pnl": 4304239,
+            "marts.sales_margin_pnl_month": 80,
+            "marts.sales_margin_pnl_year": 7
+          },
+          "size_bytes": 242495488,
+          "sql_hash": "a8a2cccb3beec8ab07210c441287430e91a4b9bb6457356f6984fa1a2b59e9ec",
+          "status": "current",
+          "tests_hash": "6539af76006542490c7af3895d39adc785eb08758a6aff5ee9a80757b4804103",
+          "tests_passed": true,
+          "tests_run": 14,
+          "tests_skipped": false,
+          "upstream": {
+            "core_fact_order_line": "1.0.0"
+          },
+          "version": "1.0.0"
+        }
+      }
+    },
+    "stg_tpch": {
+      "current": "1.0.0",
+      "description": "Typed 1:1 staging of the 8 raw TPC-H tables (stg_*).",
+      "layer": "staging",
+      "owner": "platform",
+      "versions": {
+        "1.0.0": {
+          "build_script": [
+            "sql/10_staging.sql"
+          ],
+          "build_seconds": 0.9,
+          "built_at": "2026-12-25T04:40:25Z",
+          "change_notes": "Initial versioned baseline, migrated from finance.duckdb",
+          "checksum_sha256": "b7e2715a26d36c6d2de4e7721fb3fdc84510d0fc7eb3f76047e915e8772a1ceb",
+          "duckdb_version": "2.0.0",
+          "extra_sql": false,
+          "file": "staging/stg_tpch/v1.0.0/stg_tpch.duckdb",
+          "promoted_at": "2026-12-25T04:40:28Z",
+          "raw_source": {
+            "mtime": 1798171200,
+            "path": "tpch_sf1.duckdb",
+            "size_bytes": 280244224
+          },
+          "row_counts": {
+            "staging.stg_customer": 150000,
+            "staging.stg_lineitem": 6001215,
+            "staging.stg_nation": 25,
+            "staging.stg_orders": 1500000,
+            "staging.stg_part": 200000,
+            "staging.stg_partsupp": 800000,
+            "staging.stg_region": 5,
+            "staging.stg_supplier": 10000
+          },
+          "size_bytes": 135802880,
+          "sql_hash": "3cd936b04526f7f196dfce51452b70a006144f114c2e4e178b9eb27bf3a85f36",
+          "status": "current",
+          "tests_hash": "ca3fb609af527a9a36ad365504090b4675895e4b520fc6f849e858e111b0d240",
+          "tests_passed": true,
+          "tests_run": 10,
+          "tests_skipped": false,
+          "upstream": {},
+          "version": "1.0.0"
+        }
+      }
+    }
+  },
+  "releases": {
+    "r1": {
+      "created_at": "2026-12-27T03:22:05Z",
+      "created_by": {
+        "actor": "platform-engineer",
+        "squad": "platform"
+      },
+      "id": "r1",
+      "notes": "r1: first consistent release; every product on core_fact_order_line 1.0.0",
+      "overrides": null,
+      "previous": null,
+      "products": {
+        "core_fact_order_line": "1.0.0",
+        "customer_revenue_concentration": "1.0.0",
+        "ops_delivery_performance": "1.0.0",
+        "ops_inventory_supply_coverage": "1.1.0",
+        "order_backlog": "1.0.0",
+        "sales_margin_pnl": "1.0.0",
+        "stg_tpch": "1.0.0"
+      },
+      "published_at": [
+        "2026-12-27T03:22:05Z"
+      ],
+      "tests_passed": true,
+      "tests_run": 17
+    }
+  },
+  "schema_version": 2
+}

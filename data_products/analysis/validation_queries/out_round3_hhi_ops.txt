@@ -1,0 +1,146 @@
+## H1 cohort lines/closed vs raw
+WITH r AS (SELECT date_trunc('month',o_orderdate)::DATE m, CASE WHEN o_orderdate<=DATE '1995-06-17' THEN 'pre_cutoff' ELSE 'post_cutoff_artifact' END sc, count(*) lines, count(*) FILTER (WHERE l_linestatus='F') closed FROM raw.lineitem JOIN raw.orders ON o_orderkey=l_orderkey GROUP BY 1,2)
+SELECT count(*) matched, max(abs(f.lines-r.lines)) dl, max(abs(f.closed_lines-r.closed)) dc, max(abs(f.fulfillment_rate - r.closed::DOUBLE/r.lines)) drate FROM marts.order_fulfillment_by_cohort f JOIN r ON r.m=f.order_month AND r.sc=f.backlog_scope
+['matched', 'dl', 'dc', 'drate']
+(81, 0, 0, 0.0)
+
+## H2 rollup HHI: store vs legacy, all differing rows
+SELECT s.dimension, s.member, s.order_year, s.hhi_of_dimension_year store_hhi, l.hhi_of_dimension_year legacy_hhi, s.hhi_of_dimension_year-l.hhi_of_dimension_year diff
+FROM marts.revenue_concentration_rollup s JOIN legacy.marts.revenue_concentration_rollup l ON s.dimension=l.dimension AND s.member=l.member AND s.order_year=l.order_year
+WHERE s.hhi_of_dimension_year IS DISTINCT FROM l.hhi_of_dimension_year ORDER BY abs(diff) DESC
+['dimension', 'member', 'order_year', 'store_hhi', 'legacy_hhi', 'diff']
+('segment', 'BUILDING', 1998, 0.2000153551369921, 0.20001535513699215, -5.551115123125783e-17)
+('segment', 'HOUSEHOLD', 1998, 0.2000153551369921, 0.20001535513699215, -5.551115123125783e-17)
+('segment', 'AUTOMOBILE', 1998, 0.2000153551369921, 0.20001535513699215, -5.551115123125783e-17)
+('segment', 'MACHINERY', 1998, 0.2000153551369921, 0.20001535513699215, -5.551115123125783e-17)
+('segment', 'FURNITURE', 1998, 0.2000153551369921, 0.20001535513699215, -5.551115123125783e-17)
+('region', 'ASIA', 1994, 0.20002358955965094, 0.2000235895596509, 2.7755575615628914e-17)
+('region', 'EUROPE', 1994, 0.20002358955965094, 0.2000235895596509, 2.7755575615628914e-17)
+('region', 'MIDDLE EAST', 1994, 0.20002358955965094, 0.2000235895596509, 2.7755575615628914e-17)
+('region', 'AMERICA', 1994, 0.20002358955965094, 0.2000235895596509, 2.7755575615628914e-17)
+('region', 'AFRICA', 1994, 0.20002358955965094, 0.2000235895596509, 2.7755575615628914e-17)
+('region', 'EUROPE', 1997, 0.20000672156207758, 0.2000067215620776, -2.7755575615628914e-17)
+('region', 'ASIA', 1997, 0.20000672156207758, 0.2000067215620776, -2.7755575615628914e-17)
+('region', 'MIDDLE EAST', 1997, 0.20000672156207758, 0.2000067215620776, -2.7755575615628914e-17)
+('region', 'AMERICA', 1997, 0.20000672156207758, 0.2000067215620776, -2.7755575615628914e-17)
+('region', 'AFRICA', 1997, 0.20000672156207758, 0.2000067215620776, -2.7755575615628914e-17)
+('segment', 'HOUSEHOLD', 1996, 0.20001770006843167, 0.20001770006843164, 2.7755575615628914e-17)
+('segment', 'AUTOMOBILE', 1996, 0.20001770006843167, 0.20001770006843164, 2.7755575615628914e-17)
+('segment', 'BUILDING', 1996, 0.20001770006843167, 0.20001770006843164, 2.7755575615628914e-17)
+('segment', 'FURNITURE', 1996, 0.20001770006843167, 0.20001770006843164, 2.7755575615628914e-17)
+('segment', 'MACHINERY', 1996, 0.20001770006843167, 0.20001770006843164, 2.7755575615628914e-17)
+('nation', 'ARGENTINA', 1995, 0.04000956899630341, 0.040009568996303424, -1.3877787807814457e-17)
+('nation', 'JORDAN', 1995, 0.04000956899630341, 0.040009568996303424, -1.3877787807814457e-17)
+('nation', 'MOZAMBIQUE', 1995, 0.04000956899630341, 0.040009568996303424, -1.3877787807814457e-17)
+('nation', 'INDONESIA', 1995, 0.04000956899630341, 0.040009568996303424, -1.3877787807814457e-17)
+('nation', 'ALGERIA', 1995, 0.04000956899630341, 0.040009568996303424, -1.3877787807814457e-17)
+('nation', 'KENYA', 1995, 0.04000956899630341, 0.040009568996303424, -1.3877787807814457e-17)
+('nation', 'VIETNAM', 1995, 0.04000956899630341, 0.040009568996303424, -1.3877787807814457e-17)
+('nation', 'ETHIOPIA', 1995, 0.04000956899630341, 0.040009568996303424, -1.3877787807814457e-17)
+('nation', 'UNITED STATES', 1995, 0.04000956899630341, 0.040009568996303424, -1.3877787807814457e-17)
+('nation', 'IRAN', 1995, 0.04000956899630341, 0.040009568996303424, -1.3877787807814457e-17)
+
+## H2b all non-float columns identical? (EXCEPT both ways on every column but hhi)
+SELECT (SELECT count(*) FROM (SELECT * EXCLUDE (hhi_of_dimension_year) FROM marts.revenue_concentration_rollup EXCEPT SELECT * EXCLUDE (hhi_of_dimension_year) FROM legacy.marts.revenue_concentration_rollup)) a, (SELECT count(*) FROM (SELECT * EXCLUDE (hhi_of_dimension_year) FROM legacy.marts.revenue_concentration_rollup EXCEPT SELECT * EXCLUDE (hhi_of_dimension_year) FROM marts.revenue_concentration_rollup)) b
+['a', 'b']
+(0, 0)
+
+## H2c summary of differing rows
+SELECT count(*) differing_rows, count(DISTINCT (s.dimension,s.order_year)) differing_dim_years, max(abs(s.hhi_of_dimension_year-l.hhi_of_dimension_year)) max_abs_diff, max(abs(s.hhi_of_dimension_year-l.hhi_of_dimension_year)/l.hhi_of_dimension_year) max_rel_diff FROM marts.revenue_concentration_rollup s JOIN legacy.marts.revenue_concentration_rollup l ON s.dimension=l.dimension AND s.member=l.member AND s.order_year=l.order_year WHERE s.hhi_of_dimension_year IS DISTINCT FROM l.hhi_of_dimension_year
+['differing_rows', 'differing_dim_years', 'max_abs_diff', 'max_rel_diff']
+(145, 9, 5.551115123125783e-17, 3.4686171723311136e-16)
+
+## H3 independent HHI from raw per dimension-year (sum of squared member shares), vs store and legacy: max abs diff over all 245 rows
+WITH x AS (SELECT o_custkey ck, year(o_orderdate) y, sum(l_extendedprice*(1-l_discount)) n FROM raw.orders JOIN raw.lineitem ON l_orderkey=o_orderkey GROUP BY 1,2),
+d AS (SELECT 'nation' dimension, n_name member, y, sum(n) n FROM x JOIN raw.customer ON c_custkey=ck JOIN raw.nation ON n_nationkey=c_nationkey GROUP BY 2,3
+ UNION ALL SELECT 'region', r_name, y, sum(n) FROM x JOIN raw.customer ON c_custkey=ck JOIN raw.nation ON n_nationkey=c_nationkey JOIN raw.region ON r_regionkey=n_regionkey GROUP BY 2,3
+ UNION ALL SELECT 'segment', c_mktsegment, y, sum(n) FROM x JOIN raw.customer ON c_custkey=ck GROUP BY 2,3),
+dd AS (SELECT dimension, y, n, n/sum(n) OVER (PARTITION BY dimension, y) sh FROM d),
+h AS (SELECT dimension, y, sum(sh*sh) hhi FROM dd GROUP BY 1,2)
+SELECT count(*) rows_compared, max(abs(s.hhi_of_dimension_year-h.hhi)) max_store_vs_raw, max(abs(l.hhi_of_dimension_year-h.hhi)) max_legacy_vs_raw,
+ count(*) FILTER (WHERE abs(s.hhi_of_dimension_year-h.hhi) > abs(l.hhi_of_dimension_year-h.hhi)) store_further_from_raw, count(*) FILTER (WHERE abs(s.hhi_of_dimension_year-h.hhi) < abs(l.hhi_of_dimension_year-h.hhi)) store_closer_to_raw
+FROM marts.revenue_concentration_rollup s JOIN legacy.marts.revenue_concentration_rollup l USING (dimension, member, order_year) JOIN h ON h.dimension=s.dimension AND h.y=s.order_year
+['rows_compared', 'max_store_vs_raw', 'max_legacy_vs_raw', 'store_further_from_raw', 'store_closer_to_raw']
+(245, 2.7755575615628914e-17, 5.551115123125783e-17, 55, 65)
+
+## H3b distinct dimension labels in rollup
+SELECT dimension, count(*) FROM marts.revenue_concentration_rollup GROUP BY 1
+['dimension', 'count_star()']
+('region', 35)
+('segment', 35)
+('nation', 175)
+
+## O1 delivery_performance totals vs raw
+SELECT (SELECT sum(line_count) FROM ops.delivery_performance) p_lines, (SELECT sum(late_receipt_lines) FROM ops.delivery_performance) p_late, (SELECT sum(late_ship_lines) FROM ops.delivery_performance) p_lateship, (SELECT sum(units) FROM ops.delivery_performance) p_units,
+ count(*) r_lines, count(*) FILTER (WHERE l_receiptdate>l_commitdate) r_late, count(*) FILTER (WHERE l_shipdate>l_commitdate) r_lateship, sum(l_quantity) r_units FROM raw.lineitem
+['p_lines', 'p_late', 'p_lateship', 'p_units', 'r_lines', 'r_late', 'r_lateship', 'r_units']
+(6001215, 3793296, 3024925, Decimal('153078795.00'), 6001215, 3793296, 3024925, Decimal('153078795.00'))
+
+## O1b delivery_performance by month x priority x shipmode x supplier nation vs raw (grain compare, all rows)
+WITH r AS (SELECT date_trunc('month',o_orderdate)::DATE m, o_orderpriority p, l_shipmode sm, n_name sn, count(*) lines, count(*) FILTER (WHERE l_receiptdate>l_commitdate) late, count(*) FILTER (WHERE l_shipdate>l_commitdate) lship,
+  sum(date_diff('day',o_orderdate,l_shipdate)) o2s, sum(date_diff('day',l_shipdate,l_receiptdate)) s2r, sum(date_diff('day',o_orderdate,l_receiptdate)) o2r,
+  sum(CASE WHEN l_receiptdate>l_commitdate THEN date_diff('day',l_commitdate,l_receiptdate) END) dl, max(CASE WHEN l_receiptdate>l_commitdate THEN date_diff('day',l_commitdate,l_receiptdate) END) mx
+  FROM raw.lineitem JOIN raw.orders ON o_orderkey=l_orderkey JOIN raw.supplier ON s_suppkey=l_suppkey JOIN raw.nation ON n_nationkey=s_nationkey GROUP BY ALL)
+SELECT count(*) matched, (SELECT count(*) FROM r) raw_rows, (SELECT count(*) FROM ops.delivery_performance) mart_rows, max(abs(d.line_count-r.lines)) d1, max(abs(d.late_receipt_lines-r.late)) d2, max(abs(d.late_ship_lines-r.lship)) d3,
+ max(abs(d.sum_order_to_ship_days-r.o2s)) d4, max(abs(d.sum_ship_to_receipt_days-r.s2r)) d5, max(abs(d.sum_order_to_receipt_days-r.o2r)) d6, max(abs(coalesce(d.sum_days_late_when_late,0)-coalesce(r.dl,0))) d7, max(abs(coalesce(d.max_days_late,0)-coalesce(r.mx,0))) d8,
+ max(abs(d.on_time_rate-(1-r.late::DOUBLE/r.lines))) d9
+FROM ops.delivery_performance d JOIN r ON r.m=d.order_month AND r.p=d.order_priority AND r.sm=d.ship_mode AND r.sn=d.supplier_nation
+['matched', 'raw_rows', 'mart_rows', 'd1', 'd2', 'd3', 'd4', 'd5', 'd6', 'd7', 'd8', 'd9']
+(69996, 69996, 69996, 0, 0, 0, 0, 0, 0, 0, 0, 0.0)
+
+## O1c on-time overall (contract says 36.79%)
+SELECT 1-sum(late_receipt_lines)::DOUBLE/sum(line_count) FROM ops.delivery_performance
+['(1 - (CAST(sum(late_receipt_lines) AS DOUBLE) / sum(line_count)))']
+(0.36791199782044137,)
+
+## O1d scorecard vs raw per supplier
+WITH r AS (SELECT l_suppkey k, count(*) lines, count(*) FILTER (WHERE l_receiptdate>l_commitdate) late, count(*) FILTER (WHERE l_shipdate>l_commitdate) lship, sum(l_quantity) u, avg(date_diff('day',l_shipdate,l_receiptdate)) s2r,
+  avg(CASE WHEN l_receiptdate>l_commitdate THEN date_diff('day',l_commitdate,l_receiptdate) END) adl FROM raw.lineitem GROUP BY 1)
+SELECT count(*) n, max(abs(s.line_count-r.lines)) d1, max(abs(s.late_receipt_lines-r.late)) d2, max(abs(s.late_ship_lines-r.lship)) d3, max(abs(s.units-r.u)) d4, max(abs(s.on_time_rate-(1-r.late::DOUBLE/r.lines))) d5, max(abs(s.avg_ship_to_receipt_days-r.s2r)) d6, max(abs(s.avg_days_late_when_late-r.adl)) d7,
+ min(s.line_count) minl, max(s.line_count) maxl, count(*) FILTER (WHERE low_volume) lowvol, min(s.on_time_rate), max(s.on_time_rate) FROM ops.supplier_delivery_scorecard s JOIN r ON r.k=s.supplier_key
+['n', 'd1', 'd2', 'd3', 'd4', 'd5', 'd6', 'd7', 'minl', 'maxl', 'lowvol', 'min(s.on_time_rate)', 'max(s.on_time_rate)']
+(10000, 0, 0, 0, Decimal('0.00'), 0.0, 0.0, 0.0, 517, 694, 0, 0.2844827586206896, 0.4518272425249169)
+
+## O1e rank logic: rank == 1 + count of suppliers with strictly higher on_time_rate (check all)
+SELECT count(*) bad FROM (SELECT supplier_key, on_time_rank, 1+(SELECT count(*) FROM ops.supplier_delivery_scorecard b WHERE b.on_time_rate>a.on_time_rate) exp FROM ops.supplier_delivery_scorecard a) WHERE on_time_rank<>exp
+['bad']
+(0,)
+
+## O1f month grain: as-of / partial flags vs raw (partial = 1998 / 1998-08)
+SELECT order_year, is_partial_year, count(*) FILTER (WHERE is_partial_month) partial_month_rows, count(*) FROM ops.delivery_performance WHERE order_year=1998 GROUP BY 1,2
+['order_year', 'is_partial_year', 'partial_month_rows', 'count_star()']
+(1998, True, 871, 6996)
+
+## O2 inventory pairs vs raw: pair count, inventory value, avail
+SELECT (SELECT count(*) FROM ops.inventory_supply_coverage) pairs, (SELECT count(DISTINCT (part_key,supplier_key)) FROM ops.inventory_supply_coverage) dpairs, (SELECT sum(inventory_value) FROM ops.inventory_supply_coverage) p_val, (SELECT sum(avail_qty) FROM ops.inventory_supply_coverage) p_avail,
+ sum(ps_availqty*ps_supplycost) r_val, sum(ps_availqty) r_avail, count(*) r_pairs FROM raw.partsupp
+['pairs', 'dpairs', 'p_val', 'p_avail', 'r_val', 'r_avail', 'r_pairs']
+(800000, 800000, Decimal('2003609409006.92'), 4002581547, Decimal('2003609409006.92'), 4002581547, 800000)
+
+## O2b lifetime units / demand window / open demand / last order vs raw per pair (all 800k)
+WITH mx AS (SELECT max(o_orderdate) m FROM raw.orders), r AS (SELECT l_partkey pk, l_suppkey sk, sum(l_quantity) life, sum(l_quantity) FILTER (WHERE o_orderdate>(SELECT m FROM mx)-365) win, sum(l_quantity) FILTER (WHERE l_linestatus='O') opn, max(o_orderdate) lastd FROM raw.lineitem JOIN raw.orders ON o_orderkey=l_orderkey GROUP BY 1,2)
+SELECT count(*) pairs, max(abs(coalesce(r.life,0)-i.lifetime_units_sold)) d_life, max(abs(coalesce(r.win,0)-i.demand_units_window)) d_win, max(abs(coalesce(r.opn,0)-i.open_demand_units)) d_open,
+ count(*) FILTER (WHERE r.lastd IS DISTINCT FROM i.last_order_date) d_last, (SELECT max(m) FROM mx) maxdate, (SELECT demand_window_days FROM core.ref_parameters) wdays
+FROM ops.inventory_supply_coverage i LEFT JOIN r ON r.pk=i.part_key AND r.sk=i.supplier_key
+['pairs', 'd_life', 'd_win', 'd_open', 'd_last', 'maxdate', 'wdays']
+(800000, Decimal('0.00'), Decimal('0.00'), Decimal('0.00'), 0, datetime.date(1998, 8, 2), 365)
+
+## O2c days_of_cover & flags recomputed from components (window days from ref_parameters)
+SELECT count(*) FILTER (WHERE (demand_units_window=0 AND days_of_cover IS NOT NULL) OR (demand_units_window>0 AND abs(days_of_cover - avail_qty/(demand_units_window/365.0))>1e-6*days_of_cover)) bad_cover,
+ count(*) FILTER (WHERE stock_risk_flag IS DISTINCT FROM (open_demand_units>avail_qty OR coalesce(days_of_cover<30,false))) bad_risk, count(*) FILTER (WHERE is_no_demand IS DISTINCT FROM (demand_units_window=0)) bad_nodemand,
+ count(*) FILTER (WHERE stock_risk_flag) risk_pairs, count(*) FILTER (WHERE is_no_demand) nodemand, count(*) FILTER (WHERE is_slow_moving) slow, count(*) FILTER (WHERE lifetime_units_sold=0) never_sold FROM ops.inventory_supply_coverage
+['bad_cover', 'bad_risk', 'bad_nodemand', 'risk_pairs', 'nodemand', 'slow', 'never_sold']
+(0, 0, 0, 7631, 256717, 255966, 459)
+
+## O2d params
+SELECT * FROM core.ref_parameters
+['as_of_date', 'max_order_date', 'partial_order_year', 'partial_order_month', 'slow_moving_days_threshold', 'demand_window_days', 'stock_risk_cover_days_threshold', 'overstock_cover_days_threshold']
+(datetime.date(1995, 6, 17), datetime.date(1998, 8, 2), 1998, datetime.date(1998, 8, 1), 365, 365, 30, 730)
+
+## O2e supplier rollup vs pair table (ratio of sums) and vs raw
+WITH a AS (SELECT supplier_key, count(*) pc, sum(avail_qty) av, sum(inventory_value) iv, sum(demand_units_window) dw, sum(open_demand_units) od, count(*) FILTER (WHERE stock_risk_flag) rp FROM ops.inventory_supply_coverage GROUP BY 1)
+SELECT count(*) n, max(abs(a.pc-s.pair_count)) d1, max(abs(a.av-s.avail_qty)) d2, max(abs(a.iv-s.inventory_value)) d3, max(abs(a.dw-s.demand_units_window)) d4, max(abs(a.od-s.open_demand_units)) d5,
+ max(abs(CASE WHEN a.dw>0 THEN a.av/(a.dw/365.0) END - s.days_of_cover)) d6, max(abs(a.rp::DOUBLE/a.pc - s.stock_risk_pair_share)) d7 FROM a JOIN ops.inventory_supply_coverage_supplier s USING (supplier_key)
+['n', 'd1', 'd2', 'd3', 'd4', 'd5', 'd6', 'd7']
+(10000, 0, 0, Decimal('0.00'), Decimal('0.00'), Decimal('0.00'), 0.0, 0.0)
+

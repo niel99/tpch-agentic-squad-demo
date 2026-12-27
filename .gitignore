@@ -1,0 +1,36 @@
+# ---- Data files (binary, ~2.3 GB in total; rebuilt from SQL, see README "Getting the data") ----
+# Raw TPC-H source, the versioned product store files, and the deprecated finance.duckdb.
+*.duckdb
+*.duckdb.wal
+*.duckdb.tmp
+# dp.py build scratch space and the flock file (created on demand)
+data_products/store/.tmp/
+data_products/store/registry.lock
+data_products/store/registry.json.*.tmp
+# Sandboxed stores created by the concurrency test suite
+data_products/tests/concurrency/**/store/
+
+# ---- Assignment brief (kept local, not part of the repository) ----
+Assignment_Multi_Agent_Architecture.pdf
+
+# ---- Stray outputs of a mis-invoked validation harness run ----
+data_products/analysis/validation_queries/.txt
+data_products/analysis/validation_queries/.err
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.pytest_cache/
+.ipynb_checkpoints/
+
+# ---- Claude Code: personal settings (the shared settings.json and agents/ are tracked) ----
+.claude/settings.local.json
+
+# ---- OS / editors ----
+.DS_Store
+.vscode/
+.idea/
+*.swp

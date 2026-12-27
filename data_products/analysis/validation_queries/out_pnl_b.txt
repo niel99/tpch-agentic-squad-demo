@@ -1,0 +1,69 @@
+## A13 quarter/year = months
+SELECT (SELECT sum(net_revenue) FROM marts.sales_margin_pnl_month)-(SELECT sum(net_revenue) FROM marts.sales_margin_pnl_year) d, (SELECT count(*) FROM marts.sales_margin_pnl_month) n_months, (SELECT count(DISTINCT order_quarter) FROM marts.sales_margin_pnl) n_quarters
+['d', 'n_months', 'n_quarters']
+(Decimal('0.0000'), 80, 27)
+
+## A14 partial flags
+SELECT order_year, bool_or(is_partial_year), min(order_month), max(order_month), (SELECT string_agg(DISTINCT strftime(order_month,'%Y-%m'),',') FROM marts.sales_margin_pnl WHERE is_partial_month) pm FROM marts.sales_margin_pnl GROUP BY 1 ORDER BY 1
+['order_year', 'bool_or(is_partial_year)', 'min(order_month)', 'max(order_month)', 'pm']
+(1992, False, datetime.date(1992, 1, 1), datetime.date(1992, 12, 1), '1998-08')
+(1993, False, datetime.date(1993, 1, 1), datetime.date(1993, 12, 1), '1998-08')
+(1994, False, datetime.date(1994, 1, 1), datetime.date(1994, 12, 1), '1998-08')
+(1995, False, datetime.date(1995, 1, 1), datetime.date(1995, 12, 1), '1998-08')
+(1996, False, datetime.date(1996, 1, 1), datetime.date(1996, 12, 1), '1998-08')
+(1997, False, datetime.date(1997, 1, 1), datetime.date(1997, 12, 1), '1998-08')
+(1998, True, datetime.date(1998, 1, 1), datetime.date(1998, 8, 1), '1998-08')
+
+## A15 yoy/mom sanity
+SELECT order_month, net_revenue, is_partial_month, yoy_net_revenue_growth, mom_net_revenue_growth FROM marts.sales_margin_pnl_month WHERE order_month IN ('1992-01-01','1993-01-01','1993-02-01','1998-07-01','1998-08-01') ORDER BY 1
+['order_month', 'net_revenue', 'is_partial_month', 'yoy_net_revenue_growth', 'mom_net_revenue_growth']
+(datetime.date(1992, 1, 1), Decimal('2812229777.7298'), False, None, None)
+(datetime.date(1993, 1, 1), Decimal('2801693336.1268'), False, -0.003746650322259848, -0.006478810031506632)
+(datetime.date(1993, 2, 1), Decimal('2529693439.5484'), False, -0.03375461323223983, -0.09708410734003681)
+(datetime.date(1998, 7, 1), Decimal('2822665660.9304'), False, 0.0030244528923164538, 0.04496492552133646)
+(datetime.date(1998, 8, 1), Decimal('174706057.4388'), True, None, None)
+
+## A16 monthly yoy range full months
+SELECT min(yoy_net_revenue_growth), max(yoy_net_revenue_growth), min(mom_net_revenue_growth), max(mom_net_revenue_growth) FROM marts.sales_margin_pnl_month
+['min(yoy_net_revenue_growth)', 'max(yoy_net_revenue_growth)', 'min(mom_net_revenue_growth)', 'max(mom_net_revenue_growth)']
+(-0.03447203736146198, 0.03197635391375098, -0.12299824174659668, 0.13321364848587391)
+
+## A17 1998 months completeness (orders by month)
+SELECT order_month, order_count, net_revenue FROM marts.sales_margin_pnl_month WHERE order_year>=1998 ORDER BY 1
+['order_month', 'order_count', 'net_revenue']
+(datetime.date(1998, 1, 1), 19380, Decimal('2814192167.4988'))
+(datetime.date(1998, 2, 1), 17510, Decimal('2565008889.2151'))
+(datetime.date(1998, 3, 1), 19462, Decimal('2818487707.4607'))
+(datetime.date(1998, 4, 1), 18677, Decimal('2710286523.6857'))
+(datetime.date(1998, 5, 1), 19432, Decimal('2827268951.8417'))
+(datetime.date(1998, 6, 1), 18590, Decimal('2701206128.5427'))
+(datetime.date(1998, 7, 1), 19373, Decimal('2822665660.9304'))
+(datetime.date(1998, 8, 1), 1199, Decimal('174706057.4388'))
+
+## A18 month first/last
+SELECT order_month, order_count, net_revenue FROM marts.sales_margin_pnl_month WHERE order_year=1992 OR order_month >= '1998-05-01' ORDER BY 1 LIMIT 8
+['order_month', 'order_count', 'net_revenue']
+(datetime.date(1992, 1, 1), 19330, Decimal('2812229777.7298'))
+(datetime.date(1992, 2, 1), 18058, Decimal('2618065218.4127'))
+(datetime.date(1992, 3, 1), 19353, Decimal('2804113927.9804'))
+(datetime.date(1992, 4, 1), 18600, Decimal('2702383581.7542'))
+(datetime.date(1992, 5, 1), 19197, Decimal('2778628995.6517'))
+(datetime.date(1992, 6, 1), 18640, Decimal('2710824011.1316'))
+(datetime.date(1992, 7, 1), 19261, Decimal('2790269094.0350'))
+(datetime.date(1992, 8, 1), 19059, Decimal('2779379369.2190'))
+
+## A19 core line cols
+SELECT count(*), count(DISTINCT (order_key,line_number)) FROM core.fact_order_line
+['count_star()', 'count(DISTINCT "row"(order_key, line_number))']
+(6001215, 6001215)
+
+## A20 core vs raw line-level diff
+SELECT count(*) FROM raw.lineitem l JOIN core.fact_order_line f ON f.order_key=l.l_orderkey AND f.line_number=l.l_linenumber WHERE abs(f.net_revenue-l.l_extendedprice*(1-l.l_discount))>0.00001
+['count_star()']
+(0,)
+
+## A21 tax % of net
+SELECT sum(tax_amount_passthrough)/sum(net_revenue) FROM marts.sales_margin_pnl
+['(sum(tax_amount_passthrough) / sum(net_revenue))']
+(0.04001396129032267,)
+

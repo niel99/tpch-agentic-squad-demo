@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Data Product Platform · Multi-agent demo</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%233b5bdb'/><path d='M8 22V10l8 6 8-6v12' stroke='white' stroke-width='3' fill='none' stroke-linejoin='round'/></svg>">
+</head>
+<body>
+  <nav class="side">
+    <div class="brand"><b>Data Product Platform</b><span>Multi-agent architecture demo</span></div>
+    <a href="#overview" data-page="overview"><span class="ico">◎</span>Overview</a>
+    <a href="#agents" data-page="agents"><span class="ico">◍</span>Agents &amp; squads</a>
+    <a href="#products" data-page="products"><span class="ico">▦</span>Product registry</a>
+    <a href="#lineage" data-page="lineage"><span class="ico">⇢</span>Lineage</a>
+    <a href="#release" data-page="release"><span class="ico">◈</span>Releases &amp; audit</a>
+    <a href="#dashboards" data-page="dashboards"><span class="ico">▤</span>Dashboards</a>
+    <a href="#explorer" data-page="explorer"><span class="ico">›_</span>SQL explorer</a>
+    <a href="#docs" data-page="docs"><span class="ico">≡</span>Docs &amp; contracts</a>
+    <div class="grow"></div>
+    <div class="foot" id="foot"><span class="dot"></span>connecting…</div>
+  </nav>
+  <main id="main"><div class="empty"><span class="spinner"></span> Loading registry…</div></main>
+
+  <div class="drawer-bg" id="drawer-bg"></div>
+  <aside class="drawer" id="drawer">
+    <header><div id="drawer-title"></div><button id="drawer-close">Close ✕</button></header>
+    <div class="body" id="drawer-body"></div>
+  </aside>
+
+  <script src="charts.js"></script>
+  <script src="md.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

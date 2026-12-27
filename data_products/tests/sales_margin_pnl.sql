@@ -1,0 +1,16 @@
+SELECT * FROM (
+SELECT 'pnl mart net_revenue = fact total' AS name, (SELECT sum(net_revenue) FROM marts.sales_margin_pnl)=(SELECT sum(net_revenue) FROM up_core_fact_order_line.core.fact_order_line) AS ok, (SELECT sum(net_revenue) FROM marts.sales_margin_pnl)::VARCHAR AS detail
+UNION ALL SELECT 'pnl mart net_revenue = 218,102,223,885.00', abs((SELECT sum(net_revenue) FROM marts.sales_margin_pnl)-218102223885.00)<=0.01, 'acceptance 1'
+UNION ALL SELECT 'pnl mart gross_margin = 141,514,833,574.07', abs((SELECT sum(gross_margin) FROM marts.sales_margin_pnl)-141514833574.07)<=0.01, 'acceptance 1'
+UNION ALL SELECT 'pnl mart line_count = 6,001,215', (SELECT sum(line_count) FROM marts.sales_margin_pnl)=6001215, 'acceptance 2'
+UNION ALL SELECT 'pnl mart grain unique', (SELECT count(*) FROM (SELECT DISTINCT order_month,customer_nation,supplier_nation,market_segment,brand,return_flag FROM marts.sales_margin_pnl))=(SELECT count(*) FROM marts.sales_margin_pnl), 'dup keys'
+UNION ALL SELECT 'pnl split by market_segment sums to total', abs((SELECT sum(net_revenue) FROM (SELECT market_segment, sum(net_revenue) net_revenue FROM marts.sales_margin_pnl GROUP BY 1))-218102223885.00)<=0.01, 'acceptance 2'
+UNION ALL SELECT 'pnl split by customer_region sums to total', abs((SELECT sum(net_revenue) FROM (SELECT customer_region, sum(net_revenue) net_revenue FROM marts.sales_margin_pnl GROUP BY 1))-218102223885.00)<=0.01, 'acceptance 2'
+UNION ALL SELECT 'pnl net = gross - discount on every mart row', (SELECT count(*) FROM marts.sales_margin_pnl WHERE net_revenue <> gross_revenue - discount_amount)=0, 'acceptance 3'
+UNION ALL SELECT 'pnl quarters = sum of months (net revenue)', (SELECT count(*) FROM (SELECT order_quarter, sum(net_revenue) q FROM marts.sales_margin_pnl GROUP BY 1) a JOIN (SELECT date_trunc('quarter',order_month) qq, sum(net_revenue) m FROM marts.sales_margin_pnl_month GROUP BY 1) b ON a.order_quarter=b.qq WHERE a.q<>b.m)=0, 'acceptance 4'
+UNION ALL SELECT 'pnl years = sum of months', (SELECT count(*) FROM marts.sales_margin_pnl_year y JOIN (SELECT order_year, sum(net_revenue) m FROM marts.sales_margin_pnl_month GROUP BY 1) b USING (order_year) WHERE y.net_revenue<>b.m)=0, 'acceptance 4'
+UNION ALL SELECT 'pnl main mart column renamed to order_count_non_additive (no order_count)', (SELECT count(*) FROM information_schema.columns WHERE table_schema='marts' AND table_name='sales_margin_pnl' AND column_name='order_count_non_additive')=1 AND (SELECT count(*) FROM information_schema.columns WHERE table_schema='marts' AND table_name='sales_margin_pnl' AND column_name='order_count')=0, 'rename'
+UNION ALL SELECT 'pnl month view order_count sums to 1,500,000', (SELECT sum(order_count) FROM marts.sales_margin_pnl_month)=1500000, 'orders belong to one month'
+UNION ALL SELECT 'pnl 1998 flagged partial; yoy NULL for 1998 months from Aug', (SELECT count(*) FROM marts.sales_margin_pnl_month WHERE order_year=1998 AND NOT is_partial_year)=0 AND (SELECT count(*) FROM marts.sales_margin_pnl_month WHERE is_partial_month AND yoy_net_revenue_growth IS NOT NULL)=0, 'partial flags'
+UNION ALL SELECT 'pnl net_revenue_after_returns = net - R-flag revenue', (SELECT sum(net_revenue_after_returns) FROM marts.sales_margin_pnl)=(SELECT sum(l_extendedprice*(1-l_discount)) FROM raw.lineitem WHERE l_returnflag<>'R'), 'reconciled to raw'
+);

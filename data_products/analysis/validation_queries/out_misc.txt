@@ -1,0 +1,112 @@
+marts.sales_margin_pnl 4304239 | order_month:DATE, order_quarter:DATE, order_year:INTEGER, is_partial_year:BOOLEAN, is_partial_month:BOOLEAN, customer_nation:VARCHAR, customer_region:VARCHAR, supplier_nation:VARCHAR, supplier_region:VARCHAR, market_segment:VARCHAR, brand:VARCHAR, return_flag:VARCHAR, line_count:BIGINT, order_count_non_additive:BIGINT, units:DECIMAL(38,2), gross_revenue:DECIMAL(38,4), discount_amount:DECIMAL(38,4), net_revenue:DECIMAL(38,4), tax_amount_passthrough:DECIMAL(38,6), estimated_supply_cost:DECIMAL(38,4), gross_margin:DECIMAL(38,4), gross_margin_pct:DOUBLE, avg_discount_pct:DOUBLE, net_revenue_after_returns:DECIMAL(38,4), negative_margin_line_count:BIGINT
+
+marts.customer_revenue_total 150000 | customer_key:BIGINT, customer_name:VARCHAR, customer_nation:VARCHAR, customer_region:VARCHAR, market_segment:VARCHAR, customer_acctbal:DECIMAL(15,2), is_negative_balance:BOOLEAN, balance_band:VARCHAR, is_never_ordered:BOOLEAN, order_count:BIGINT, line_count:BIGINT, net_revenue:DECIMAL(20,4), gross_margin:DECIMAL(20,4), open_order_net_revenue:DECIMAL(20,4), revenue_rank:BIGINT, revenue_decile:BIGINT, revenue_share:DOUBLE, cumulative_revenue_share:DOUBLE, customer_margin_pct:DOUBLE, avg_order_value:DOUBLE, negative_balance_exposure:DECIMAL(15,2), open_order_exposure_proxy_not_ar:DECIMAL(21,4)
+
+marts.customer_revenue_year 590631 | customer_key:BIGINT, order_year:INTEGER, is_partial_year:BOOLEAN, order_count:BIGINT, line_count:BIGINT, net_revenue:DECIMAL(38,4), gross_margin:DECIMAL(38,4), open_order_net_revenue:DECIMAL(38,4), customer_nation:VARCHAR, customer_region:VARCHAR, market_segment:VARCHAR, revenue_share_of_year:DOUBLE, customer_margin_pct:DOUBLE, avg_order_value:DOUBLE
+
+marts.customer_concentration_summary 11 | metric:VARCHAR, description:VARCHAR, value_ratio:DOUBLE, value_amount:DECIMAL(38,4), value_count:BIGINT
+
+marts.revenue_concentration_rollup 245 | dimension:VARCHAR, member:VARCHAR, order_year:INTEGER, is_partial_year:BOOLEAN, net_revenue:DECIMAL(38,4), customer_count_active:BIGINT, order_count:BIGINT, revenue_share:DOUBLE, hhi_of_dimension_year:DOUBLE, avg_order_value:DOUBLE, orders_per_active_customer:DOUBLE
+
+marts.order_backlog 28576 | as_of_date:DATE, order_month:DATE, customer_nation:VARCHAR, customer_region:VARCHAR, market_segment:VARCHAR, order_priority:VARCHAR, backlog_scope:VARCHAR, age_bucket:VARCHAR, backlog_lines:BIGINT, backlog_orders_non_additive:BIGINT, backlog_units:DECIMAL(38,2), backlog_net_revenue:DECIMAL(38,4), backlog_estimated_supply_cost:DECIMAL(38,4), backlog_margin:DECIMAL(38,4), age_days_vs_as_of_min:BIGINT, age_days_vs_as_of_max:BIGINT, age_days_vs_as_of:DOUBLE
+
+marts.order_backlog_by_ship_month 48 | as_of_date:DATE, expected_ship_month:DATE, backlog_scope:VARCHAR, backlog_lines:BIGINT, backlog_units:DECIMAL(38,2), backlog_net_revenue:DECIMAL(38,4), backlog_margin:DECIMAL(38,4)
+
+marts.order_backlog_by_supplier_shipmode 132037 | as_of_date:DATE, backlog_scope:VARCHAR, supplier_key:BIGINT, supplier_nation:VARCHAR, supplier_region:VARCHAR, ship_mode:VARCHAR, backlog_lines:BIGINT, backlog_units:DECIMAL(38,2), backlog_net_revenue:DECIMAL(38,4), backlog_estimated_supply_cost:DECIMAL(38,4), backlog_margin:DECIMAL(38,4)
+
+marts.order_status_summary 3 | order_status:VARCHAR, order_count:BIGINT, orders_violating_status_rule:BIGINT, order_net_revenue:DECIMAL(38,4), total_backlog_share:DOUBLE, pre_cutoff_backlog_share:DOUBLE
+
+marts.order_fulfillment_by_cohort 81 | as_of_date:DATE, order_month:DATE, backlog_scope:VARCHAR, lines:BIGINT, closed_lines:BIGINT, fulfillment_rate:DOUBLE
+
+marts.sales_margin_pnl_month 80 | order_month:DATE, order_year:INTEGER, is_partial_year:BOOLEAN, is_partial_month:BOOLEAN, line_count:BIGINT, order_count:BIGINT, units:DECIMAL(38,2), gross_revenue:DECIMAL(38,4), discount_amount:DECIMAL(38,4), net_revenue:DECIMAL(38,4), estimated_supply_cost:DECIMAL(38,4), gross_margin:DECIMAL(38,4), net_revenue_after_returns:DECIMAL(38,4), gross_margin_pct:DOUBLE, yoy_net_revenue_growth:DOUBLE, mom_net_revenue_growth:DOUBLE
+
+marts.sales_margin_pnl_year 7 | order_year:INTEGER, is_partial_year:BOOLEAN, order_count:BIGINT, line_count:BIGINT, units:DECIMAL(38,2), gross_revenue:DECIMAL(38,4), discount_amount:DECIMAL(38,4), net_revenue:DECIMAL(38,4), tax_amount_passthrough:DECIMAL(38,6), estimated_supply_cost:DECIMAL(38,4), gross_margin:DECIMAL(38,4), gross_margin_pct:DOUBLE
+
+core.fact_order 1500000 | order_key:BIGINT, customer_key:BIGINT, order_status:VARCHAR, order_date:DATE, order_priority:VARCHAR, source_order_total_price:DECIMAL(15,2), line_count:BIGINT, net_revenue:DECIMAL(38,4), computed_total_incl_tax:DECIMAL(20,6), abs_diff_vs_total_price:DECIMAL(38,6), all_lines_closed:BOOLEAN, all_lines_open:BOOLEAN
+
+core.dim_customer 150000 | customer_key:BIGINT, customer_name:VARCHAR, market_segment:VARCHAR, customer_acctbal:DECIMAL(15,2), is_negative_balance:BOOLEAN, balance_band:VARCHAR, customer_nation_key:INTEGER, customer_nation:VARCHAR, customer_region_key:INTEGER, customer_region:VARCHAR, is_never_ordered:BOOLEAN
+
+core.ref_parameters 1 | as_of_date:DATE, max_order_date:DATE, partial_order_year:INTEGER, partial_order_month:DATE, slow_moving_days_threshold:INTEGER, demand_window_days:INTEGER, stock_risk_cover_days_threshold:INTEGER, overstock_cover_days_threshold:INTEGER
+
+## objects
+select table_schema,table_name,table_type from information_schema.tables order by 1,2
+['table_schema', 'table_name', 'table_type']
+('core', 'dim_customer', 'BASE TABLE')
+('core', 'dim_customer', 'VIEW')
+('core', 'dim_part', 'VIEW')
+('core', 'dim_part', 'BASE TABLE')
+('core', 'dim_partsupp', 'VIEW')
+('core', 'dim_partsupp', 'BASE TABLE')
+('core', 'dim_supplier', 'VIEW')
+('core', 'dim_supplier', 'BASE TABLE')
+('core', 'fact_order', 'BASE TABLE')
+('core', 'fact_order', 'VIEW')
+('core', 'fact_order_line', 'VIEW')
+('core', 'fact_order_line', 'BASE TABLE')
+('core', 'ref_parameters', 'BASE TABLE')
+('core', 'ref_parameters', 'VIEW')
+('main', 'customer', 'BASE TABLE')
+('main', 'lineitem', 'BASE TABLE')
+('main', 'nation', 'BASE TABLE')
+('main', 'orders', 'BASE TABLE')
+('main', 'part', 'BASE TABLE')
+('main', 'partsupp', 'BASE TABLE')
+('main', 'region', 'BASE TABLE')
+('main', 'supplier', 'BASE TABLE')
+('marts', 'customer_concentration_summary', 'BASE TABLE')
+('marts', 'customer_concentration_summary', 'VIEW')
+('marts', 'customer_revenue_total', 'BASE TABLE')
+('marts', 'customer_revenue_total', 'VIEW')
+('marts', 'customer_revenue_year', 'VIEW')
+('marts', 'customer_revenue_year', 'BASE TABLE')
+('marts', 'order_backlog', 'BASE TABLE')
+('marts', 'order_backlog', 'VIEW')
+
+## D1 negative margin lines distribution
+SELECT count(*), sum(gross_margin), min(gross_margin) FROM core.fact_order_line WHERE is_negative_margin
+['count_star()', 'sum(gross_margin)', 'min(gross_margin)']
+(20201, Decimal('-20599751.9728'), Decimal('-8043.5450'))
+
+## D2 neg margin by raw
+SELECT count(*) FROM raw.lineitem l JOIN raw.partsupp ps ON ps_partkey=l_partkey AND ps_suppkey=l_suppkey WHERE l_extendedprice*(1-l_discount) < l_quantity*ps_supplycost
+['count_star()']
+(20201,)
+
+## D3 order totalprice recon
+WITH x AS (SELECT o_orderkey, o_totalprice, sum(l_extendedprice*(1-l_discount)*(1+l_tax)) c, sum(l_extendedprice*(1-l_discount)) n FROM raw.orders JOIN raw.lineitem ON l_orderkey=o_orderkey GROUP BY 1,2) SELECT count(*) FILTER (WHERE abs(o_totalprice-c)>0.15) gt15, count(*) FILTER (WHERE abs(o_totalprice-c)>0.01) gt01, max(abs(o_totalprice-c)) mx, sum(o_totalprice) tp, sum(c) cc, sum(n) nn FROM x
+['gt15', 'gt01', 'mx', 'tp', 'cc', 'nn']
+(0, 1330650, Decimal('0.109294'), Decimal('226829306447.46'), Decimal('226829357828.867781'), Decimal('218102223885.0001'))
+
+## D4 supply cost vs retail sanity
+SELECT avg(ps_supplycost) avgcost, (SELECT avg(p_retailprice) FROM raw.part) avgretail, sum(l_quantity*ps_supplycost)/sum(l_quantity) cost_per_unit, sum(l_extendedprice)/sum(l_quantity) price_per_unit FROM raw.lineitem JOIN raw.partsupp ON ps_partkey=l_partkey AND ps_suppkey=l_suppkey
+['avgcost', 'avgretail', 'cost_per_unit', 'price_per_unit']
+(500.3991136744809, 1499.496, 500.313517041534, 1499.7329375450076)
+
+## D5 discount avg, nulls
+SELECT sum(l_extendedprice*l_discount)/sum(l_extendedprice) FROM raw.lineitem
+['(sum((l_extendedprice * l_discount)) / sum(l_extendedprice))']
+(0.0499835413663255,)
+
+## D6 nulls in marts keys
+SELECT count(*) FILTER (WHERE brand IS NULL OR customer_nation IS NULL OR supplier_nation IS NULL OR market_segment IS NULL) FROM marts.sales_margin_pnl
+['count_star() FILTER (WHERE ((brand IS NULL) OR (customer_nation IS NULL) OR (supplier_nation IS NULL) OR (market_segment IS NULL)))']
+(0,)
+
+## D7 return flag N/F and R by shipdate
+SELECT l_returnflag, l_linestatus, count(*), min(l_receiptdate), max(l_receiptdate), min(l_shipdate), max(l_shipdate) FROM raw.lineitem GROUP BY 1,2 ORDER BY 1,2
+['l_returnflag', 'l_linestatus', 'count_star()', 'min(l_receiptdate)', 'max(l_receiptdate)', 'min(l_shipdate)', 'max(l_shipdate)']
+('A', 'F', 1478493, datetime.date(1992, 1, 5), datetime.date(1995, 6, 17), datetime.date(1992, 1, 2), datetime.date(1995, 6, 16))
+('N', 'F', 38854, datetime.date(1995, 6, 18), datetime.date(1995, 7, 17), datetime.date(1995, 5, 19), datetime.date(1995, 6, 17))
+('N', 'O', 3004998, datetime.date(1995, 6, 19), datetime.date(1998, 12, 31), datetime.date(1995, 6, 18), datetime.date(1998, 12, 1))
+('R', 'F', 1478870, datetime.date(1992, 1, 4), datetime.date(1995, 6, 17), datetime.date(1992, 1, 2), datetime.date(1995, 6, 16))
+
+## D8 returned share of net
+SELECT sum(net_revenue) FILTER (WHERE return_flag='R')/sum(net_revenue) FROM marts.sales_margin_pnl
+["(sum(net_revenue) FILTER (WHERE (return_flag = 'R')) / sum(net_revenue))"]
+(0.24640414814358083,)
+
+## D9 order_month x seg order_count summing misleading: sum by 1992-01
+SELECT sum(order_count_non_additive) summed, (SELECT order_count FROM marts.sales_margin_pnl_month WHERE order_month='1992-01-01') true_cnt FROM marts.sales_margin_pnl WHERE order_month='1992-01-01'
+['summed', 'true_cnt']
+(77305, 19330)
+

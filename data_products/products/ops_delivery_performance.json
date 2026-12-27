@@ -1,0 +1,19 @@
+{
+  "name": "ops_delivery_performance",
+  "owner": "ops",
+  "layer": "marts",
+  "schemas": [
+    "ops"
+  ],
+  "sql": [
+    "90_mart_ops_delivery_performance.sql"
+  ],
+  "tests": [
+    "ops_delivery_performance.sql"
+  ],
+  "deps": [
+    "core_fact_order_line"
+  ],
+  "doc": "Operations delivery performance + supplier scorecard.",
+  "raw": true
+}

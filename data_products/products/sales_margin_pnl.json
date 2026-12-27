@@ -1,0 +1,19 @@
+{
+  "name": "sales_margin_pnl",
+  "owner": "finance",
+  "layer": "marts",
+  "schemas": [
+    "marts"
+  ],
+  "sql": [
+    "40_mart_sales_margin_pnl.sql"
+  ],
+  "tests": [
+    "sales_margin_pnl.sql"
+  ],
+  "deps": [
+    "core_fact_order_line"
+  ],
+  "doc": "Sales and margin P&L mart + month/year rollups.",
+  "raw": true
+}

@@ -1,0 +1,29 @@
+## E1 open lines whose ship_date <= 1998-08-02 (would be shipped at age basis date)
+SELECT count(*) l, sum(l_extendedprice*(1-l_discount)) n, sum(l_extendedprice*(1-l_discount)) /(SELECT sum(l_extendedprice*(1-l_discount)) FROM raw.lineitem WHERE l_linestatus='O') pct FROM raw.lineitem WHERE l_linestatus='O' AND l_shipdate<=DATE '1998-08-02'
+['l', 'n', 'pct']
+(2852200, Decimal('103639780519.5526'), 0.9491727070183519)
+
+## E2 sum order_count by month vs true
+SELECT sum(order_count_non_additive) summed, (SELECT order_count FROM marts.sales_margin_pnl_month WHERE order_month='1992-01-01') true_cnt FROM marts.sales_margin_pnl WHERE order_month='1992-01-01'
+['summed', 'true_cnt']
+(77305, 19330)
+
+## E3 ship-month backlog top
+SELECT expected_ship_month, backlog_lines, backlog_net_revenue FROM marts.order_backlog_by_ship_month ORDER BY expected_ship_month LIMIT 3
+['expected_ship_month', 'backlog_lines', 'backlog_net_revenue']
+(datetime.date(1995, 6, 1), 1670, Decimal('59212746.8840'))
+(datetime.date(1995, 6, 1), 30873, Decimal('1118669521.2379'))
+(datetime.date(1995, 7, 1), 59331, Decimal('2159067732.8640'))
+
+## E4 pre-cutoff true backlog age buckets (to 1995-06-17)
+SELECT CASE WHEN a<=30 THEN '0-30' WHEN a<=90 THEN '31-90' ELSE '91-180' END b, count(*) l, sum(n) n FROM (SELECT DATE '1995-06-17'-o_orderdate a, l_extendedprice*(1-l_discount) n FROM raw.lineitem JOIN raw.orders ON o_orderkey=l_orderkey WHERE l_linestatus='O' AND o_orderdate<=DATE '1995-06-17') GROUP BY 1 ORDER BY 1
+['b', 'l', 'n']
+('0-30', 68065, Decimal('2476627792.7562'))
+('31-90', 74007, Decimal('2685631578.6052'))
+('91-180', 9543, Decimal('349124078.2646'))
+
+## E5 run engineer tests count
+SELECT 1
+['1']
+(1,)
+
