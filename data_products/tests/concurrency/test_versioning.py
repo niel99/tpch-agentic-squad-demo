@@ -11,8 +11,14 @@ Runs in a SANDBOX store (data_products/.sandbox) whose existing files are hard l
 (g) ownership: a squad cannot build/promote/withdraw another squad's product; identity is required
 (h) release consistency while squads work in parallel on a core migration: release readers only ever see one core
 (i) a version in the current release cannot be withdrawn
-(j) the cross-product release tests catch inconsistent data even when the pin metadata is bypassed"""
-import sys, os, shutil, json, time, subprocess, hashlib
+(j) the cross-product release tests catch inconsistent data even when the pin metadata is bypassed
+(k) a build without --upstream pins the release's upstream, not a newer `current` one
+(l) a build killed mid-way (SIGKILL) publishes nothing, and a retry reclaims its stale reservation
+(m) promotes racing another build's registration lose no registry update
+(n) deprecate/withdraw guards: pinned-by-current and current versions are protected; withdrawn versions are unusable
+(o) a breaking upstream schema change makes the downstream build fail cleanly, leaving current/release/readers intact
+(p) an upstream file changed in place is refused by build and promote and flagged by verify"""
+import sys, os, shutil, json, time, subprocess, hashlib, signal, contextlib, io
 HERE = os.path.dirname(os.path.abspath(__file__))
 DPDIR = os.path.dirname(os.path.dirname(HERE))
 REAL = f'{DPDIR}/store'
@@ -312,6 +318,121 @@ failed = [n for n, ok, _ in res if not ok]
 check('(j) cross-product tests fail for a P&L built on a different core than the release', 'release: P&L net revenue = core net revenue' in failed
       and 'release: customer revenue total = P&L net revenue' in failed, f'{len(failed)} failed: {failed[:3]}')
 check('(j) and pass for the real release', all(ok for _, ok, _ in dp.run_release_tests(sel)), rid)
+
+# (k) default upstream pin: a build without --upstream takes the dep's version in the current release, not its `current`
+dp.build(CORE, '1.3.0', notes='test: new core promoted but not yet in any release', verbose=False, squad='platform')
+dp.promote(CORE, '1.3.0', squad='platform', verbose=False)                  # no release cut
+reg = dp.load_registry(); rid_k = reg['current_release']; rel_k = dict(reg['releases'][rid_k]['products'])
+p = cli('finance', 'build', 'order_backlog', '1.2.0', '--notes', 'test: no --upstream given'); o = p.communicate()
+reg = dp.load_registry(); e = reg['products']['order_backlog']['versions'].get('1.2.0')
+check('(k) build without --upstream pins the core in the current release (1.2.0), not the newer current core (1.3.0)',
+      p.returncode == 0 and e and e['upstream'] == {CORE: rel_k[CORE]} == {CORE: '1.2.0'} and reg['products'][CORE]['current'] == '1.3.0',
+      f"rc={p.returncode}, pinned {e and e['upstream']}, core current {reg['products'][CORE]['current']}")
+check('(k) promoting a core without cutting a release leaves the release unchanged', reg['current_release'] == rid_k
+      and reg['releases'][rid_k]['products'] == rel_k, rid_k)
+
+# (l) crashed build (kill -9 mid-build): nothing is published, and the stale reservation does not block a retry
+OB_DIR = f'{SB}/marts/order_backlog'
+reg_before = dp.load_registry()
+p = cli('finance', 'build', 'order_backlog', '1.3.0', '--notes', 'test: this build is killed')
+tmp_l = f'{SB}/.tmp/order_backlog-v1.3.0-{p.pid}.duckdb'
+t_end = time.time() + 60
+while time.time() < t_end and p.poll() is None and not (os.path.exists(f'{OB_DIR}/.reserve-v1.3.0') and os.path.exists(tmp_l)):
+    time.sleep(0.01)
+time.sleep(0.3)                                    # let it write into the temp file
+killed = p.poll() is None
+if killed:
+    os.kill(p.pid, signal.SIGKILL)
+p.communicate()
+reg = dp.load_registry()
+stale = os.path.exists(f'{OB_DIR}/.reserve-v1.3.0')
+check('(l) build killed with SIGKILL mid-build publishes nothing (no registry entry, no version file, current unchanged)',
+      killed and '1.3.0' not in reg['products']['order_backlog']['versions'] and not os.path.exists(f'{OB_DIR}/v1.3.0/order_backlog.duckdb')
+      and reg['products']['order_backlog']['current'] == reg_before['products']['order_backlog']['current']
+      and reg['current_release'] == reg_before['current_release'],
+      f'killed={killed} rc={p.returncode}, stale reservation left={stale}')
+leftover_l = [x for x in (tmp_l, tmp_l + '.wal', f'{SB}/.tmp/spill-{p.pid}') if os.path.exists(x)]
+p2 = cli('finance', 'build', 'order_backlog', '1.3.0', '--notes', 'test: retry after crashed build'); o2 = p2.communicate()
+e = dp.load_registry()['products']['order_backlog']['versions'].get('1.3.0')
+check('(l) a retry of the same version reclaims the dead build\'s reservation and publishes', p2.returncode == 0 and e
+      and e['checksum_sha256'] == sha(f'{OB_DIR}/v1.3.0/order_backlog.duckdb') and not os.path.exists(f'{OB_DIR}/.reserve-v1.3.0'),
+      f'rc={p2.returncode} {o2[1].strip()[:90]}')
+print('NOTE (l) temp files left by the killed build (not cleaned by the retry):',
+      [os.path.relpath(x, SB) for x in leftover_l if os.path.exists(x)] or 'none', flush=True)
+for x in leftover_l:                                # keep later leftover checks meaningful
+    shutil.rmtree(x, ignore_errors=True) if os.path.isdir(x) else os.remove(x)
+
+# (m) promotes racing another squad's build registration: no lost registry update either way
+aud_n = lambda: [json.loads(l) for l in open(f'{SB}/audit.log')]
+n_prom0 = sum(1 for x in aud_n() if x['action'] == 'promote' and x.get('product') == 'order_backlog')
+vers_before = {n: set(q['versions']) for n, q in dp.load_registry()['products'].items()}
+bp = cli('finance', 'build', 'customer_revenue_concentration', '1.2.0', '--notes', 'test: registers while promotes run')
+flips = 0; vv = ['1.2.0', '1.1.0']; perr = None
+try:
+    while bp.poll() is None:
+        dp.promote('order_backlog', vv[flips % 2], squad='finance', verbose=False); flips += 1
+except Exception as ex:
+    perr = repr(ex)
+bo, be = bp.communicate()
+reg = dp.load_registry(); e = reg['products']['customer_revenue_concentration']['versions'].get('1.2.0')
+n_prom = sum(1 for x in aud_n() if x['action'] == 'promote' and x.get('product') == 'order_backlog') - n_prom0
+lost = [f'{n} v{v}' for n, vs in vers_before.items() for v in vs if v not in reg['products'][n]['versions']]
+check('(m) %d promotes racing a parallel build: build registered, last promote in effect, every promote audited, nothing lost' % flips,
+      perr is None and bp.returncode == 0 and flips > 0 and e and e['checksum_sha256'] == sha(f"{SB}/{e['file']}")
+      and reg['products']['order_backlog']['current'] == vv[(flips - 1) % 2] and n_prom == flips and not lost,
+      f'build rc={bp.returncode}, promote error {perr}, audited promotes {n_prom}, lost {lost}')
+dp.promote('order_backlog', '1.1.0', squad='finance', verbose=False)
+
+# (n) deprecate / withdraw guards
+ok, d = refused(lambda: dp.withdraw(CORE, '1.2.0', squad='platform'), 'current downstream versions pin it')
+check('(n) withdrawing a core version that current downstream versions pin is refused', ok, d)
+ok, d = refused(lambda: dp.withdraw(CORE, '1.3.0', squad='platform'), 'is current')
+ok2, d2 = refused(lambda: dp.deprecate('order_backlog', '1.1.0', squad='finance'), 'is current')
+check('(n) withdrawing or deprecating the current version is refused', ok and ok2, f'{d} / {d2}')
+dp.deprecate('sales_margin_pnl', '1.1.0', note='test: superseded', squad='finance')
+dep_rev = dp.connect('sales_margin_pnl', '1.1.0').execute('SELECT sum(net_revenue) FROM marts.sales_margin_pnl').fetchone()[0]
+ok, d = refused(lambda: dp.promote('sales_margin_pnl', '1.1.0', squad='finance'), 'cannot promote a deprecated')
+check('(n) a deprecated version stays readable but cannot be promoted', abs(float(dep_rev) - 218102223885.0) < 0.01 and ok, d)
+dp.withdraw(CORE, '1.1.0', note='test: hostile x2 core', squad='platform')     # only non-current sales_margin_pnl 1.2.0 pins it
+ok1, d1 = refused(lambda: dp.build('sales_margin_pnl', '1.5.0', upstream={CORE: '1.1.0'}, allow_untested_upstream=True,
+                                   squad='finance', verbose=False), 'withdrawn')
+ok2, d2 = refused(lambda: dp.promote(CORE, '1.1.0', squad='platform'), 'cannot promote a withdrawn')
+ok3, d3 = refused(lambda: dp.connect(CORE, '1.1.0'), 'withdrawn')
+check('(n) a withdrawn version cannot be built on, promoted or opened', ok1 and ok2 and ok3
+      and '1.5.0' not in dp.load_registry()['products']['sales_margin_pnl']['versions'], f'{d1} / {d2} / {d3}')
+
+# (o) a breaking upstream schema change (column dropped) fails the downstream build cleanly and changes nothing
+dp.build(CORE, '1.4.0', skip_tests=True, extra_sql='ALTER TABLE core.fact_order_line DROP COLUMN net_revenue;',
+         notes='test: breaking change, net_revenue dropped', verbose=False, squad='platform')
+reg_before = dp.load_registry()
+try:
+    dp.build('sales_margin_pnl', '1.4.0', upstream={CORE: '1.4.0'}, allow_untested_upstream=True,
+             notes='test: downstream on a breaking core', verbose=False, squad='finance'); ok = False; d = 'built?!'
+except Exception as ex:
+    ok = True; d = f'{type(ex).__name__}: {str(ex).splitlines()[0][:100]}'
+reg = dp.load_registry()
+left = [f for f in os.listdir(f'{SB}/.tmp') if f.startswith('sales_margin_pnl-v1.4.0')] + \
+       [f for f in os.listdir(f'{SB}/marts/sales_margin_pnl') if f in ('.reserve-v1.4.0', 'v1.4.0')]
+check('(o) downstream build on a core with a dropped column fails', ok, d)
+check('(o) ... and leaves nothing behind: not registered, no file, no reservation or temp file', '1.4.0' not in reg['products']['sales_margin_pnl']['versions']
+      and not left, f'leftovers {left}')
+cur_rev = dp.connect('sales_margin_pnl').execute('SELECT sum(net_revenue) FROM marts.sales_margin_pnl').fetchone()[0]
+check('(o) ... and current, release and readers are unaffected', reg['products']['sales_margin_pnl']['current'] == reg_before['products']['sales_margin_pnl']['current']
+      and reg['current_release'] == reg_before['current_release'] and abs(float(cur_rev) - 218102223885.0) < 0.01, f'current reads {cur_rev}')
+
+# (p) an upstream file changed in place is detected: builds and promotes refuse it, verify flags it
+f13 = f"{SB}/{dp.load_registry()['products'][CORE]['versions']['1.3.0']['file']}"
+assert os.stat(f13).st_nlink == 1 and (CORE, '1.3.0') not in real_before, 'refusing to tamper with a file shared with the real store'
+os.chmod(f13, 0o644)
+with open(f13, 'ab') as fh:
+    fh.write(b'\0' * 4096)
+os.chmod(f13, 0o444)
+ok1, d1 = refused(lambda: dp.build('order_backlog', '1.4.0', upstream={CORE: '1.3.0'}, squad='finance', verbose=False), 'file size differs')
+ok2, d2 = refused(lambda: dp.promote(CORE, '1.3.0', squad='platform'), 'file size differs')
+with contextlib.redirect_stdout(io.StringIO()):
+    bad_v = dp.verify()
+check('(p) a tampered upstream file is refused by build and promote', ok1 and ok2 and '1.4.0' not in dp.load_registry()['products']['order_backlog']['versions'], f'{d1} / {d2}')
+check('(p) verify flags exactly the tampered file', bad_v == [(CORE, '1.3.0')], str(bad_v))
 
 # real store untouched
 bad = [k for k, h in real_before.items() if sha(f"{REAL}/{reg0['products'][k[0]]['versions'][k[1]]['file']}") != h]

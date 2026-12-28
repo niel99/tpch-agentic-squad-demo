@@ -138,7 +138,7 @@ Every agent is told to read `docs/raw_schema.md` first and to keep within its ro
 
 | Document | Read it to... |
 |---|---|
-| [docs/design_note.md](docs/design_note.md) | understand the design in plain language: why it looks this way, trade-offs, limits |
+| [design_note.md](design_note.md) | understand the design in plain language: why it looks this way, trade-offs, limits |
 | [docs/README.md](docs/README.md) | find your way around the docs |
 | [docs/raw_schema.md](docs/raw_schema.md) | understand the raw TPC-H tables |
 | [docs/data_products_catalog.md](docs/data_products_catalog.md) | find a product, its grain, columns and example queries |

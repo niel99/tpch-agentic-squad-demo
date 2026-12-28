@@ -113,7 +113,7 @@ These came from the analyst's validation rounds and are recorded in `data_produc
 - **Tiny differences after migration.** Moving to the versioned store changed some concentration figures in the 17th decimal place. The analyst confirmed this was floating-point rounding, with neither version wrong, and added a rule: compare such numbers with a tolerance, never with exact equality.
 - **Numbers that look like insights but aren't.** The 64.9% gross margin, the identical performance of every shipping mode, and the supplier "on-time ranking" are all products of synthetic data. The supplier spread is the same size as random noise. The docs and dashboards say so next to each number.
 
-Today all current products pass their own tests (108 in total) and the release passes its 17 cross-product tests. A separate concurrency test suite (37 checks) covers what happens when squads build, promote and read at the same time.
+Today all current products pass their own tests (108 in total) and the release passes its 17 cross-product tests. A separate concurrency test suite (51 checks) covers what happens when squads build, promote and read at the same time, when a build crashes halfway, and when a shared upstream changes in a way that breaks the products built on it.
 
 ---
 
@@ -123,7 +123,7 @@ Today all current products pass their own tests (108 in total) and the release p
 - **The raw database isn't versioned.** It's assumed never to change. We record its size and timestamp, but not a checksum.
 - **Nothing schedules the work.** The agents act when asked, and a person (or the main Claude Code session) coordinates who does what next. There is no automatic pipeline that reacts to new data.
 - **Downstream rebuilds are manual by design.** That's safe, but it means adopting a new core takes a coordinated round of rebuilds across squads.
-- **Some edge cases aren't tested,** such as a build that crashes halfway and leaves a version number reserved. The analyst's validation lists these.
+- **A crashed build leaves clutter.** If a build is killed halfway, nothing is published and the version number can be built again, but its temporary file stays on disk until someone deletes it. One edge case is still untested: someone deleting or renaming a published file by hand.
 - **It's a single-machine design.** The registry relies on file locking on a local disk.
 - **The data is synthetic.** The platform's guarantees are real, but the business conclusions aren't. None of the figures should be read as real performance.
 
@@ -135,8 +135,8 @@ Today all current products pass their own tests (108 in total) and the release p
 2. **Version the raw data,** or at least checksum it, so a build can prove which input it used.
 3. **Automate the hand-offs:** a new requirement opens a task for the engineer, a published version triggers the analyst's validation, and passing validation proposes a promotion.
 4. **Use real data with history** (cost history, stock movements, a real "as-of" date), so the products answer questions the synthetic data can't.
-5. **Cover the untested edge cases,** starting with crashed builds and stale reservations.
+5. **Clean up after crashed builds** automatically, and test deleting or renaming a published file by hand.
 
 ---
 
-*Further reading: [README](../README.md) for setup and commands · [lineage_and_architecture.md](lineage_and_architecture.md) for the technical detail · [versioning_guide.md](versioning_guide.md) for how to read or rebuild a product · [data_quality_and_limitations.md](data_quality_and_limitations.md) for every caveat.*
+*Further reading: [README](README.md) for setup and commands · [lineage_and_architecture.md](docs/lineage_and_architecture.md) for the technical detail · [versioning_guide.md](docs/versioning_guide.md) for how to read or rebuild a product · [data_quality_and_limitations.md](docs/data_quality_and_limitations.md) for every caveat.*

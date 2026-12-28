@@ -40,7 +40,8 @@ Each product has its own test file (`data_products/tests/<product>.sql`; core ha
 - These were contract text corrections only (changelog rows `1.0.0-doc` and `1.1.0-doc`); no data version was created and the artifacts and checksums are unchanged. See [contracts/VERSIONING.md](../data_products/contracts/VERSIONING.md).
 
 ## Still open (versioning, engineer)
-- **Concurrency suite gaps:** the default-upstream-pin case (a build with no explicit `--upstream` resolves the dependency's `current`), a crashed build / stale reservation, and the guards on `deprecate` and `withdraw` are not covered; also a promote racing a build registration and overwrite by deleting/renaming a file.
+- **Concurrency suite gaps:** the round-3 gaps are now covered by cases (k)-(p): the default upstream pin (it resolves to the dependency's version in the current release), a crashed build and stale reservation, a promote racing a build registration, the guards on `deprecate` and `withdraw`, plus a breaking upstream schema change and an upstream file changed in place. Still not covered: overwriting by deleting or renaming a published file.
+- **Crashed builds leave temp files:** case (l) shows that a build killed with SIGKILL leaves `store/.tmp/<product>-v<version>-<pid>.duckdb` (and `.wal`). Nothing is published and a retry works, but nothing removes these files.
 - **`dp.connect` does not check the checksum;** only `dp.py verify` does.
 - **Immutability is by convention** (file mode 0444, no-replace publish, `verify`), not hard enforcement; see concern 14.
 
