@@ -1,8 +1,8 @@
 # TPC-H agentic squad demo
 
-A multi-agent data platform built with **Claude Code subagents**. Six agents, organised in three squads (platform, finance, ops), turn the raw TPC-H database into **versioned, tested, squad-owned data products** on DuckDB. A local web frontend shows the agents, registry, lineage, releases, dashboards and a SQL explorer over the live store.
+A demo of a multi-agent data platform built with **Claude Code subagents**. Six agents, organised in three squads (platform, finance, ops), turn the raw TPC-H database into **versioned, tested, squad-owned data products** on DuckDB. A local web frontend shows the agents, registry, lineage, releases, dashboards and a SQL explorer over the live store.
 
-> The source data is synthetic (TPC-H SF1). Several headline numbers are generator artifacts, not business signals. The agents flagged them, and the docs and demo show those caveats next to each number. See [docs/data_quality_and_limitations.md](docs/data_quality_and_limitations.md).
+The demo runs entirely on one machine against the public TPC-H SF1 benchmark data, so it can be cloned, rebuilt and explored in a few minutes.
 
 ## The agents
 
@@ -138,7 +138,7 @@ Every agent is told to read `docs/raw_schema.md` first and to keep within its ro
 
 | Document | Read it to... |
 |---|---|
-| [design_note.md](design_note.md) | understand the design in plain language: why it looks this way, trade-offs, limits |
+| [design_note.md](design_note.md) | understand the design in plain language: why it looks this way and the trade-offs behind it |
 | [docs/README.md](docs/README.md) | find your way around the docs |
 | [docs/raw_schema.md](docs/raw_schema.md) | understand the raw TPC-H tables |
 | [docs/data_products_catalog.md](docs/data_products_catalog.md) | find a product, its grain, columns and example queries |
@@ -149,5 +149,3 @@ Every agent is told to read `docs/raw_schema.md` first and to keep within its ro
 
 ## Notes
 - `data_products/finance.duckdb` is the deprecated pre-versioning single-file build. It isn't tracked; `run_all.py --legacy` recreates it.
-- `dp.py` and `run_all.py` append one machine-specific `site-packages` path to `sys.path`. It's harmless where that path doesn't exist, as long as `duckdb` is installed.
-- Some docs contain absolute paths from the original machine in their command examples. Run the same commands from the repository root.
