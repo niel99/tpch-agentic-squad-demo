@@ -48,7 +48,66 @@ We split the work the way a good human data team would: the people who **decide 
 
 ---
 
-## 3. How a data product gets made
+## 3. The architecture at a glance
+
+The data flow diagram below shows the whole system: where data comes from, which agent works on it at each step, where results are stored, and how readers get them.
+
+```mermaid
+flowchart LR
+  %% External entities
+  USERS["Finance and ops users<br/>reports, dashboards, demo UI"]
+
+  %% Processes
+  P1(["1 · Define requirements<br/>financial analyst · ops manager"])
+  P2(["2 · Profile and validate<br/>data analyst"])
+  P3(["3 · Build and test<br/>data engineers · platform engineer<br/>dp.py build, owner check"])
+  P4(["4 · Promote<br/>owning squad"])
+  P5(["5 · Cut release<br/>platform engineer<br/>cross-product tests"])
+  P6(["6 · Read<br/>dp.connect_release"])
+
+  %% Data stores
+  RAW[("Raw TPC-H database<br/>read-only")]
+  DOCS[("Requirements and contracts<br/>Markdown")]
+  REQ[("Cross-squad requests<br/>one file per request")]
+  FILES[("Versioned product files<br/>one frozen file per version")]
+  REG[("Registry<br/>versions, checksums, pins,<br/>current pointers, releases")]
+  AUDIT[("Audit log<br/>append-only")]
+
+  USERS -->|business questions| P1
+  RAW -->|raw rows| P2
+  P2 -->|data profile| P1
+  P1 -->|formulas and required tests| DOCS
+  DOCS -->|specs| P3
+  RAW -->|raw rows| P3
+  FILES -->|pinned upstream versions| P3
+  P3 -->|change request| REQ
+  REQ -->|request to the owning squad| P3
+  P3 -->|new version, only if every test passes| FILES
+  P3 -->|version entry and pins| REG
+  FILES -->|new version to check| P2
+  P2 -->|feedback| P3
+  P2 -->|sign-off| P4
+  P4 -->|move current pointer| REG
+  REG -->|current versions and pins| P5
+  FILES -->|products to compare| P5
+  P5 -->|release snapshot| REG
+  REG -->|which file for each product| P6
+  FILES -->|read-only data| P6
+  P6 -->|consistent numbers| USERS
+  P3 & P4 & P5 -.->|who did what| AUDIT
+```
+
+*How to read it: rectangles are people outside the system, rounded boxes are steps done by agents, and cylinders are where data is kept. Solid arrows carry data; the dotted arrows are audit entries.*
+
+Three things stand out:
+
+- **Nothing is ever written back over a published file.** Builds only add new files to the versioned store. Promotion and releases only change pointers in the registry, so readers never see a half-built table.
+- **The checker reads but never writes.** The data analyst reads raw data and new versions, and its only outputs are feedback and a sign-off.
+- **Readers go through the registry.** They ask for the current release and get back exactly the files that were tested together. They never pick files by hand.
+
+---
+
+## 4. How a data product gets made
 
 Here is the order-backlog product (money tied up in orders not yet shipped) as an example:
 
@@ -64,7 +123,7 @@ Today all current products pass their own tests (108 in total) and the release p
 
 ---
 
-## 4. How the design grew
+## 5. How the design grew
 
 The architecture wasn't designed up front. It grew in three steps, each one forced by a real problem.
 
@@ -88,7 +147,7 @@ The original single file is still there, read-only, for audit purposes. New work
 
 ---
 
-## 5. Key decisions and their trade-offs
+## 6. Key decisions and their trade-offs
 
 | Decision | Why | What it costs |
 |---|---|---|
@@ -98,12 +157,12 @@ The original single file is still there, read-only, for audit purposes. New work
 | **Tests run inside the build** | A broken version can't be published, even by accident. | Builds are slower, and tests have to be maintained alongside the SQL. |
 | **An independent checker** | It catches mistakes the builder can't see in their own work. | It duplicates effort on purpose. |
 | **Releases with cross-product tests** | Finance and ops can't disagree about shared facts, such as order counts. | A release waits for the slowest squad to adopt a new core. |
-| **Ownership checked by a tool, not a server** | Simple, with no infrastructure, and it works on one machine. Every change is attributed to a squad in the audit log. | A production setup would put a service in front of the store (see section 6). |
+| **Ownership checked by a tool, not a server** | Simple, with no infrastructure, and it works on one machine. Every change is attributed to a squad in the audit log. | A production setup would put a service in front of the store (see section 7). |
 | **Everything kept as plain files** (SQL, JSON, Markdown) | Easy for agents and people to read, review and version in git. | Sized for one local disk, which is what the demo needs. |
 
 ---
 
-## 6. Taking it beyond the demo
+## 7. Taking it beyond the demo
 
 The demo keeps everything on one machine so the ideas are easy to see. The same design extends naturally:
 
