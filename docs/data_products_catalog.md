@@ -19,7 +19,7 @@ Every product is an immutable DuckDB file per version under `data_products/store
 
 All products above are in release `r1` (one core, 1.0.0; cross-product tests passed). Reading: use the current release, which exposes every product under the `marts.` / `core.` / `ops.` names used in the examples below, all built on one core (`SELECT * FROM release_info` shows the versions). A single product version can also be opened on its own; pinned upstreams are then attached read-only as `up_<product>`:
 ```python
-import sys; sys.path.insert(0, '/Users/niel/Desktop/Study/multi-agent-arch/data_products'); import dp
+import sys; sys.path.insert(0, 'data_products'); import dp
 con = dp.connect_release()                        # recommended; dp.connect_release('r1') pins the release
 # con = dp.connect('order_backlog', '1.0.0')      # one product version (validation)
 con.execute("SELECT backlog_scope, sum(backlog_net_revenue) FROM marts.order_backlog GROUP BY 1").fetchall()

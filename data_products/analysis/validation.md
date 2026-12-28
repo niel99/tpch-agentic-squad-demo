@@ -80,7 +80,7 @@ Note: the text below is the round-2 record as written. Its references to `financ
 
 Validator: data-analyst. Method: every check re-derives the number from the RAW tables (`tpch_sf1.duckdb`, attached read-only) and compares it with `data_products/finance.duckdb` (opened read-only; not rebuilt). The engineer's tests in `data_products/tests/` were read for coverage but not reused as evidence. First validation round found one high concern (backlog semantics) and several minor ones; this document records each as RESOLVED / STILL OPEN / NEW.
 
-Reproduce: `python3 /Users/niel/Desktop/Study/multi-agent-arch/data_products/analysis/validation_queries/harness.py <check_file.py>`. All six check files were updated to the new names and rerun on this round (0 errors); saved raw output is next to them in `/Users/niel/Desktop/Study/multi-agent-arch/data_products/analysis/validation_queries/`. Check ids (A1, B6, C14 ...) refer to query ids in those files:
+Reproduce: `python3 data_products/analysis/validation_queries/harness.py <check_file.py>`. All six check files were updated to the new names and rerun on this round (0 errors); saved raw output is next to them in `data_products/analysis/validation_queries/`. Check ids (A1, B6, C14 ...) refer to query ids in those files:
 
 | Files | Check ids | Product |
 |---|---|---|

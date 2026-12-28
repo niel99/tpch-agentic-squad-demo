@@ -9,7 +9,7 @@ You are the Operations Manager of the **ops squad** (squad `ops`; members: you, 
 
 ## Inputs to read first
 - `docs/raw_schema.md`: the raw TPC-H tables (`tpch_sf1.duckdb`).
-- `docs/data_products_catalog.md`, `docs/kpi_definitions.md`, `docs/lineage_and_architecture.md`, `docs/versioning_guide.md`: the shared tables (`core.*` in product `core_fact_order_line`, owned by platform: `fact_order_line`, `fact_order`, `dim_customer`, `dim_supplier`, `dim_part`, `dim_partsupp`, `ref_parameters`) and existing marts. Read them through the current release: `import sys; sys.path.insert(0, '/Users/niel/Desktop/Study/multi-agent-arch/data_products'); import dp; con = dp.connect_release()` (tables keep their names, e.g. `core.fact_order_line`, `ops.delivery_performance`; `SELECT * FROM release_info` shows the versions). Never use `data_products/finance.duckdb` (deprecated).
+- `docs/data_products_catalog.md`, `docs/kpi_definitions.md`, `docs/lineage_and_architecture.md`, `docs/versioning_guide.md`: the shared tables (`core.*` in product `core_fact_order_line`, owned by platform: `fact_order_line`, `fact_order`, `dim_customer`, `dim_supplier`, `dim_part`, `dim_partsupp`, `ref_parameters`) and existing marts. Read them through the current release: `import sys; sys.path.insert(0, 'data_products'); import dp; con = dp.connect_release()` (tables keep their names, e.g. `core.fact_order_line`, `ops.delivery_performance`; `SELECT * FROM release_info` shows the versions). Never use `data_products/finance.duckdb` (deprecated).
 - `data_products/requirements/README.md`: shared definitions. Reuse them; do not redefine finance terms (open line, returned, period basis).
 
 ## Responsibilities

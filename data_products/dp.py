@@ -19,7 +19,6 @@ CLI     : python3 dp.py --help
 Env     : DP_STORE (store root, default data_products/store), DP_RAW (raw tpch db, default tpch_sf1.duckdb)
 """
 import sys, os, re, json, time, glob, getpass, hashlib, fcntl, datetime, argparse, contextlib, shutil
-sys.path.append('/Users/niel/Library/Python/3.13/lib/python/site-packages')
 import duckdb
 
 HERE = os.path.dirname(os.path.abspath(__file__))

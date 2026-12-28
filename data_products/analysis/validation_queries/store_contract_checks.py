@@ -1,8 +1,7 @@
 """Round 3: contract headers / column types vs registry.json and DESCRIBE, per product, via dp.connect (read-only). Standalone:
 python3 store_contract_checks.py"""
 import sys, re, os, json
-sys.path.append('/Users/niel/Library/Python/3.13/lib/python/site-packages')
-R = '/Users/niel/Desktop/Study/multi-agent-arch'
+R = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.path.insert(0, f'{R}/data_products')
 import dp
 reg = dp.load_registry()

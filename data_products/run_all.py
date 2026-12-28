@@ -13,7 +13,6 @@
   python3 run_all.py --legacy           rebuild the DEPRECATED legacy snapshot finance.duckdb from sql/legacy + tests/legacy
 Exit code 1 on any failed test."""
 import sys, os, glob, subprocess
-sys.path.append('/Users/niel/Library/Python/3.13/lib/python/site-packages')
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import dp
 

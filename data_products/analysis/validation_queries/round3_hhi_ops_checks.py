@@ -1,5 +1,5 @@
 # Round 3: HHI discrepancy vs legacy, cohort detail, and the two OPS products (outside original finance scope) vs raw.
-c.execute("ATTACH '/Users/niel/Desktop/Study/multi-agent-arch/data_products/finance.duckdb' AS legacy (READ_ONLY)")  # read-only, comparison only
+c.execute(f"ATTACH '{dp.HERE}/finance.duckdb' AS legacy (READ_ONLY)")  # read-only, comparison only
 q('H1 cohort lines/closed vs raw','''WITH r AS (SELECT date_trunc('month',o_orderdate)::DATE m, CASE WHEN o_orderdate<=DATE '1995-06-17' THEN 'pre_cutoff' ELSE 'post_cutoff_artifact' END sc, count(*) lines, count(*) FILTER (WHERE l_linestatus='F') closed FROM raw.lineitem JOIN raw.orders ON o_orderkey=l_orderkey GROUP BY 1,2)
 SELECT count(*) matched, max(abs(f.lines-r.lines)) dl, max(abs(f.closed_lines-r.closed)) dc, max(abs(f.fulfillment_rate - r.closed::DOUBLE/r.lines)) drate FROM marts.order_fulfillment_by_cohort f JOIN r ON r.m=f.order_month AND r.sc=f.backlog_scope''')
 q('H2 rollup HHI: store vs legacy, all differing rows','''SELECT s.dimension, s.member, s.order_year, s.hhi_of_dimension_year store_hhi, l.hhi_of_dimension_year legacy_hhi, s.hhi_of_dimension_year-l.hhi_of_dimension_year diff

@@ -14,7 +14,7 @@ You are the Data Engineer of the **ops squad** (squad `ops`; members: `operation
 
 ## How you build (always through dp.py, always as your squad)
 ```
-D="python3 /Users/niel/Desktop/Study/multi-agent-arch/data_products/dp.py --as ops --actor ops-data-engineer"
+D="python3 data_products/dp.py --as ops --actor ops-data-engineer"
 $D list ; $D release show ; $D consumers core_fact_order_line
 $D build <product> <new_version> --notes "what and why"      # builds on the upstream versions in the current release
 $D test <product> <new_version>

@@ -11,7 +11,7 @@ Authoritative rules, registry schema, semver policy and the full step list: `dat
 
 ## If you read data (analysts, reports, dashboards)
 ```python
-import sys; sys.path.insert(0, '/Users/niel/Desktop/Study/multi-agent-arch/data_products'); import dp
+import sys; sys.path.insert(0, 'data_products'); import dp
 con = dp.connect_release()                           # DEFAULT: one consistent snapshot of every product
 con.execute('SELECT * FROM release_info').fetchall() # release id + product versions: cite them with your numbers
 con.execute('SELECT sum(net_revenue) FROM marts.sales_margin_pnl').fetchone()
@@ -20,7 +20,7 @@ con = dp.connect('order_backlog', '1.0.0', raw=True) # one product version (vali
 ```
 - Release connections are read-only for every product file; tables keep their usual names (`core.fact_order_line`, `marts.order_backlog`, `ops.delivery_performance`), so cross-product joins use one core.
 - `dp.connect(product)` follows that product's `current`, which may be built on a different core than another product's `current`. Use it for one product only; never combine `current` connections.
-- Check what you are reading: `python3 /Users/niel/Desktop/Study/multi-agent-arch/data_products/dp.py release show` (current release), `... dp.py list` (versions, owners, `[release]` marks) and `... dp.py verify` (checksums).
+- Check what you are reading: `python3 data_products/dp.py release show` (current release), `... dp.py list` (versions, owners, `[release]` marks) and `... dp.py verify` (checksums).
 - DOUBLE columns may differ in the last bit between versions that hold the same data (observed once, up to 5.6e-17); compare with a tolerance.
 
 ## If your squad changes a product

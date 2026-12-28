@@ -44,21 +44,21 @@ Join rules verified: `lineitem` joins `partsupp` on (part_key AND supplier_key) 
 
 ## Using and rebuilding (versioned store)
 ```python
-import sys; sys.path.insert(0, '/Users/niel/Desktop/Study/multi-agent-arch/data_products'); import dp
+import sys; sys.path.insert(0, 'data_products'); import dp
 con = dp.connect('sales_margin_pnl', '1.0.0')            # pinned; version=None follows `current`
 con = dp.connect('sales_margin_pnl', '1.0.0', raw=True)  # also attaches raw read-only as `raw`
 ```
 `dp.connect` returns a read-only in-memory connection with the product file as default catalog (`marts.sales_margin_pnl` works unqualified), pinned upstreams attached read-only as `up_<product>`, and the version resolved once at connect time.
 
 ```
-python3 /Users/niel/Desktop/Study/multi-agent-arch/data_products/dp.py list                       # versions, status, tests, pins
-python3 /Users/niel/Desktop/Study/multi-agent-arch/data_products/dp.py verify                     # recompute checksums vs registry
-python3 /Users/niel/Desktop/Study/multi-agent-arch/data_products/dp.py build <product> <new_version> [--upstream dep=ver] --notes "..."
-python3 /Users/niel/Desktop/Study/multi-agent-arch/data_products/dp.py test <product> [version]   # re-run product tests
-python3 /Users/niel/Desktop/Study/multi-agent-arch/data_products/dp.py promote <product> <version> # move `current` (requires tests passed)
-python3 /Users/niel/Desktop/Study/multi-agent-arch/data_products/run_all.py [--version X.Y.Z | --test-only | --concurrency | --legacy]
+python3 data_products/dp.py list                       # versions, status, tests, pins
+python3 data_products/dp.py verify                     # recompute checksums vs registry
+python3 data_products/dp.py build <product> <new_version> [--upstream dep=ver] --notes "..."
+python3 data_products/dp.py test <product> [version]   # re-run product tests
+python3 data_products/dp.py promote <product> <version> # move `current` (requires tests passed)
+python3 data_products/run_all.py [--version X.Y.Z | --test-only | --concurrency | --legacy]
 ```
-A rebuild is always a new version number: `build` reserves the number, builds in `store/.tmp/` against the pinned read-only upstream files, runs the product's tests (`tests/<product>.sql`, each returns rows of name, ok, detail), checkpoints, checksums, sets the file read-only and publishes with an atomic no-replace link; if any test fails nothing is published. Old versions stay readable and unchanged; consumers that pinned are unaffected; consumers following `current` switch only at `promote`. Downstream products are not rebuilt automatically: to use a new core, rebuild each mart as a new version with `--upstream`, validate side by side, then promote. `run_all.py` with no arguments builds only products that have no version yet (it skips existing ones); `--version` builds a new baseline of ALL products. `run_all.py --legacy` rebuilds the deprecated `finance.duckdb` and is not part of the normal flow. Python needs the `duckdb` package (the scripts add `/Users/niel/Library/Python/3.13/lib/python/site-packages` to the path). Raw is assumed static (its size and mtime are recorded per build, not checksummed).
+A rebuild is always a new version number: `build` reserves the number, builds in `store/.tmp/` against the pinned read-only upstream files, runs the product's tests (`tests/<product>.sql`, each returns rows of name, ok, detail), checkpoints, checksums, sets the file read-only and publishes with an atomic no-replace link; if any test fails nothing is published. Old versions stay readable and unchanged; consumers that pinned are unaffected; consumers following `current` switch only at `promote`. Downstream products are not rebuilt automatically: to use a new core, rebuild each mart as a new version with `--upstream`, validate side by side, then promote. `run_all.py` with no arguments builds only products that have no version yet (it skips existing ones); `--version` builds a new baseline of ALL products. `run_all.py --legacy` rebuilds the deprecated `finance.duckdb` and is not part of the normal flow. Python needs the `duckdb` package (`pip install duckdb`). Raw is assumed static (its size and mtime are recorded per build, not checksummed).
 
 Concurrency behaviour (design plus the engineer's sandboxed suite `tests/concurrency/test_versioning.py`, assessed by the analyst without running it; see `validation.md` round 3): long reads on a version continue while a new version is built; an existing version cannot be rebuilt; a newer upstream is not seen by a published downstream (pins); parallel builds of different products all register; for parallel builds of one version exactly one wins; readers following `current` during promotes see the old or the new version only. Not covered by the suite: the default-upstream-pin case, a crashed build / stale reservation, the `deprecate`/`withdraw` guards, a promote racing a build registration, and overwriting by deleting/renaming a file (protection there is file mode 0444 plus `dp.py verify`).
 

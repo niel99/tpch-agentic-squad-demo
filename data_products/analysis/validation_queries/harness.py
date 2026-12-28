@@ -4,8 +4,7 @@ All products are pinned to VERSION (default 1.0.0). dp.connect(core_fact_order_l
 view in the in-memory catalog under its original schema name (core., staging., marts., ops.) so the check files keep their SQL unchanged.
 Nothing is written to store/. Usage: python3 harness.py <check_file.py> [version]"""
 import sys, os
-sys.path.append('/Users/niel/Library/Python/3.13/lib/python/site-packages')
-R = '/Users/niel/Desktop/Study/multi-agent-arch'
+R = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.path.insert(0, f'{R}/data_products')
 import dp
 VERSION = sys.argv[2] if len(sys.argv) > 2 else '1.0.0'

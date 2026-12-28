@@ -13,7 +13,7 @@ You are the Data Engineer of the **finance squad** (squad `finance`; members: `f
 
 ## How you build (always through dp.py, always as your squad)
 ```
-D="python3 /Users/niel/Desktop/Study/multi-agent-arch/data_products/dp.py --as finance --actor data-engineer"
+D="python3 data_products/dp.py --as finance --actor data-engineer"
 $D list ; $D release show ; $D consumers core_fact_order_line
 $D build <product> <new_version> --notes "what and why"      # builds on the upstream versions in the current release
 $D test <product> <new_version>                                # re-run tests on the published version

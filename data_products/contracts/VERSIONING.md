@@ -70,7 +70,7 @@ python3 data_products/dp.py release plan | list | show [rN] | test [rN]
 python3 data_products/dp.py --as <squad> release cut [--set product=version ...] [--notes "..."] [--no-publish] | release publish <rN>
 python3 data_products/run_all.py [--version X.Y.Z] [--test-only] [--concurrency] [--legacy]
 ```
-Python: `import sys; sys.path.insert(0, '/Users/niel/Desktop/Study/multi-agent-arch/data_products'); import dp`, then `con = dp.connect_release()` (consistent snapshot of every product, recommended) or `con = dp.connect('sales_margin_pnl', '1.0.0' | 'current' | 'release')` (one product; `deps=True` attaches pinned upstreams read-only as `up_<product>`; `raw=True` attaches raw read-only as `raw`). Connections are in-memory and cannot write to product files; versions are resolved once at connect time.
+Python: `import sys; sys.path.insert(0, 'data_products'); import dp`, then `con = dp.connect_release()` (consistent snapshot of every product, recommended) or `con = dp.connect('sales_margin_pnl', '1.0.0' | 'current' | 'release')` (one product; `deps=True` attaches pinned upstreams read-only as `up_<product>`; `raw=True` attaches raw read-only as `raw`). Connections are in-memory and cannot write to product files; versions are resolved once at connect time.
 
 ## Releases
 - **Composition** (`release plan` shows it, `release cut` records it): walk products consumers-first. A product nothing else depends on takes its `current`. A product others depend on takes the version they all pin. So when platform promotes a new core, the release keeps the old core until every consumer has been rebuilt on the new one, and readers never see a half-migrated state.

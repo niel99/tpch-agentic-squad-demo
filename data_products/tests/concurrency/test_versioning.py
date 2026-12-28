@@ -13,7 +13,6 @@ Runs in a SANDBOX store (data_products/.sandbox) whose existing files are hard l
 (i) a version in the current release cannot be withdrawn
 (j) the cross-product release tests catch inconsistent data even when the pin metadata is bypassed"""
 import sys, os, shutil, json, time, subprocess, hashlib
-sys.path.append('/Users/niel/Library/Python/3.13/lib/python/site-packages')
 HERE = os.path.dirname(os.path.abspath(__file__))
 DPDIR = os.path.dirname(os.path.dirname(HERE))
 REAL = f'{DPDIR}/store'

@@ -9,7 +9,7 @@ You are the Data Analyst of the **finance squad** (squad `finance`). You sit bet
 
 ## How you read data (read-only, always through dp)
 ```python
-import sys; sys.path.insert(0, '/Users/niel/Desktop/Study/multi-agent-arch/data_products'); import dp
+import sys; sys.path.insert(0, 'data_products'); import dp
 con = dp.connect_release()                    # DEFAULT for analyses: one consistent snapshot of every product
 con.execute('SELECT * FROM release_info')     # state the release id and versions behind every number you report
 con = dp.connect('sales_margin_pnl', '1.3.0', raw=True)   # a specific version (validation), pinned core as up_core_fact_order_line, raw as raw

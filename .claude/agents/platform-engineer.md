@@ -14,7 +14,7 @@ You are the engineer of the **platform squad** (squad `platform`). You own the s
 
 ## How you work
 ```
-D="python3 /Users/niel/Desktop/Study/multi-agent-arch/data_products/dp.py --as platform --actor platform-engineer"
+D="python3 data_products/dp.py --as platform --actor platform-engineer"
 $D consumers core_fact_order_line        # who pins which core version, which of those are current / in the release
 $D build core_fact_order_line <new_version> --notes "..."      # staging pin defaults to the release's stg_tpch
 $D promote core_fact_order_line <new_version>                  # moves core `current`; does NOT change any consumer
