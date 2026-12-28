@@ -36,9 +36,13 @@ Summary; details and the "Do not" list are in `contracts/VERSIONING.md`.
 9. Later: `deprecate` the old version (still readable); `withdraw` only versions with wrong numbers (refused while the current release uses them).
 
 ## What this does and does not guarantee
-- Guaranteed and tested (`data_products/tests/concurrency/test_versioning.py`, 37 checks in a sandbox):
+- Guaranteed and tested (`data_products/tests/concurrency/test_versioning.py`, 51 checks in a sandbox):
   - Published files are never rewritten; a build cannot overwrite an existing version; exactly one of several parallel builds of the same version succeeds.
-  - Pins never change after a build.
+  - Pins never change after a build. A build without `--upstream` pins the upstream's version in the current release, not a newer `current` one.
+  - A build that crashes (killed mid-way) publishes nothing, and its version number can be built again. A build on an upstream whose schema broke (e.g. a dropped column) fails without leaving anything registered.
+  - Promotes and builds by different squads at the same time lose no registry update.
+  - An upstream file changed in place is refused by `build` and `promote` and flagged by `dp.py verify`.
+  - A version that is current, or pinned by a current downstream, cannot be withdrawn; a withdrawn version cannot be built on, promoted or opened; a deprecated one stays readable.
   - Versions whose own or upstream tests failed cannot be promoted.
   - A squad cannot change another squad's product.
   - Release readers see no mixed-core snapshot while squads migrate in parallel; a mixed release is refused; a version in the current release cannot be withdrawn; the cross-product tests catch a product built on a different core.
@@ -46,5 +50,6 @@ Summary; details and the "Do not" list are in `contracts/VERSIONING.md`.
   - Ownership is an accountability check on a local filesystem, not access control: anyone with shell access can pass another squad's name or edit files (the audit log and `dp.py verify` detect it afterwards).
   - Semver is policy: schemas are not compared between versions.
   - `connect` does not re-check checksums.
+  - A crashed build's temp files in `store/.tmp/` are not cleaned up automatically.
   - Raw (`tpch_sf1.duckdb`) is not versioned; versions are snapshots of the same static raw data, not a time series.
 - `run_all.py --version X.Y.Z` is a bootstrap/admin tool: it builds a new baseline of ALL products, acting as each product's owner, and cuts a release. Normal work goes through `dp.py --as <squad>`. `run_all.py --legacy` rebuilds the deprecated single file and is not part of the normal flow.
