@@ -1,23 +1,30 @@
 #!/usr/bin/env python3
 """Demo frontend server for the multi-agent data product system.
 
-Serves demo/static/ and a small JSON API over data_products/dp.py. Everything here is READ-ONLY:
+Serves demo/static/ and a small JSON API over data_products/dp.py. By default everything here is READ-ONLY:
 it reads the registry, manifests, agent definitions and docs, opens product files through dp.connect /
 dp.connect_release (read-only attaches), and can re-run tests and checksum verification (which only read).
-It never builds, promotes, deprecates or cuts a release: those state changes belong to the owning squads' agents.
 
-Run:  python3 demo/server.py [--port 8765]   then open http://127.0.0.1:8765
+With --agents it works on a separate demo copy of the project, where it can also register requirements and launch the
+owning squad on them (squad_runner.py). The squad's agents build and promote through dp.py; the server only records the
+requirement and a person's approval. The project folder itself is never written.
+
+Run:  python3 demo/server.py [--port 8765] [--agents [--reset]]   then open http://127.0.0.1:8765
 """
-import sys, os, re, json, glob, time, decimal, datetime, threading, argparse, traceback
+import sys, os, re, json, glob, time, decimal, datetime, threading, argparse, traceback, contextlib, signal
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
+REPO = os.path.dirname(HERE)
+ROOT = os.environ.get('DEMO_ROOT', REPO)   # the demo copy when started with --agents (set by main)
 DP_DIR = os.path.join(ROOT, 'data_products')
 STATIC = os.path.join(HERE, 'static')
-sys.path.insert(0, DP_DIR)
-import dp  # noqa: E402  (adds the duckdb site-packages path itself)
+sys.path[:0] = [DP_DIR, HERE]
+import dp  # noqa: E402
+import squad_runner  # noqa: E402
+
+RUNNER = None   # squad_runner.Runner with --agents, else None = read-only
 
 DOC_DIRS = ['docs', 'data_products/contracts', 'data_products/requirements', 'data_products/analysis']
 QUERY_TIMEOUT_S = 30
@@ -97,7 +104,14 @@ def _sections(body):
 
 
 # ---- API: static catalogue ----------------------------------------------------------------------------------------------
+def _reload_catalogue():
+    # a squad may be writing its manifest right now: keep the last good catalogue until the new one loads
+    with contextlib.suppress(dp.DPError, ValueError, KeyError, IndexError, OSError):
+        dp.reload()
+
+
 def api_system(_q):
+    _reload_catalogue()
     reg = dp.load_registry()
     products = {}
     for name, m in dp.PRODUCTS.items():
@@ -109,8 +123,6 @@ def api_system(_q):
                                                      'tests_passed', 'tests_run', 'tests_skipped', 'upstream', 'build_script')})
         contract = f'data_products/contracts/{name}.md'
         req = f'data_products/requirements/{name}.md'
-        if not os.path.exists(os.path.join(ROOT, req)) and name.startswith('ops_'):
-            req = 'docs/ops_requirements.md'
         products[name] = dict(name=name, owner=r.get('owner') or m['owner'], layer=m['layer'], schemas=m['schemas'], sql=m['sql'],
                               tests=m['tests'], deps=m['deps'], doc=m['doc'], description=r.get('description', m['doc']),
                               current=r.get('current'), versions=versions,
@@ -120,7 +132,7 @@ def api_system(_q):
     releases = [dict(r, current=(reg.get('current_release') == rid))
                 for rid, r in sorted(reg['releases'].items(), key=lambda kv: int(kv[0][1:]))]
     squads = json.load(open(dp.SQUADS_FILE))['squads']
-    return dict(products=products, build_order=dp.BUILD_ORDER, squads=squads, releases=releases,
+    return dict(agents_enabled=RUNNER is not None, products=products, build_order=dp.BUILD_ORDER, squads=squads, releases=releases,
                 current_release=reg.get('current_release'), schema_version=reg.get('schema_version'),
                 agents=_agents(squads), timeline=_timeline(reg), raw=dict(path='tpch_sf1.duckdb', size_bytes=os.path.getsize(dp.RAW)),
                 docs=_doc_index())
@@ -324,9 +336,68 @@ def api_dashboard(_q):
         con.close()
 
 
+# ---- API: requirements and squad runs --------------------------------------------------------------------------------
+def api_requirements(_q):
+    _reload_catalogue()
+    recs = dp.list_requirements()
+    for r in recs:
+        r['run'] = RUNNER.get(r['id']) if RUNNER else None
+        r['plan'] = [dict(stage=s, agent=a) for s, a in squad_runner.STAGES[r['owner']]]
+        spec = f"data_products/requirements/{r['product']}.md"
+        r['spec'] = spec if os.path.exists(os.path.join(ROOT, spec)) else None
+    return dict(requirements=recs[::-1], agents_enabled=RUNNER is not None, active=RUNNER.active if RUNNER else None,
+                workspace=ROOT if RUNNER else None, squads=list(dp.SQUADS),
+                products=[dict(name=p, owner=dp.owner_of(p)) for p in dp.BUILD_ORDER])
+
+
+def api_run_log(q):
+    if not RUNNER:
+        return dict(events=[], next=0)
+    return RUNNER.events((q.get('id') or [''])[0], max(0, int((q.get('after') or ['0'])[0])))
+
+
+def _runner():
+    if not RUNNER:
+        raise PermissionError('read-only: start the server with --agents to register requirements and launch squads')
+    return RUNNER
+
+
+def _text(body, key, limit=4000):
+    v = body.get(key) or ''
+    if not isinstance(v, str) or len(v) > limit:
+        raise ValueError(f'{key} must be text of at most {limit} characters')
+    return v
+
+
+def api_requirement_add(body):
+    _runner()
+    return dp.register_requirement(_text(body, 'product', 60), _text(body, 'title', 200), _text(body, 'question'), _text(body, 'owner', 40) or None,
+                                   _text(body, 'consumers', 500), _text(body, 'acceptance'))
+
+
+def api_launch(body):
+    return _runner().launch(_text(body, 'id', 20), send_back=body.get('send_back') is True, note=_text(body, 'note'))
+
+
+def api_approve(body):
+    return _runner().approve(_text(body, 'id', 20))
+
+
+def api_reject(body):
+    _runner().reject(_text(body, 'id', 20), _text(body, 'note'))
+    return dict(ok=True)
+
+
+def api_stop(_body):
+    _runner().stop()
+    return dict(ok=True)
+
+
 GET_ROUTES = {'/api/system': api_system, '/api/doc': api_doc, '/api/sql': api_sql_file, '/api/schema': api_schema,
-              '/api/dashboard': api_dashboard}
-POST_ROUTES = {'/api/query': api_query, '/api/test': api_test, '/api/verify': api_verify, '/api/release-tests': api_release_tests}
+              '/api/dashboard': api_dashboard, '/api/requirements': api_requirements, '/api/run-log': api_run_log}
+POST_ROUTES = {'/api/query': api_query, '/api/test': api_test, '/api/verify': api_verify, '/api/release-tests': api_release_tests,
+               '/api/requirement': api_requirement_add, '/api/launch': api_launch, '/api/approve': api_approve, '/api/reject': api_reject, '/api/stop': api_stop}
+MAX_BODY = 256 * 1024
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -358,8 +429,23 @@ class Handler(BaseHTTPRequestHandler):
             traceback.print_exc() if not type(e).__module__.startswith('_duckdb') else None
             self._send(400, dict(error=msg, kind=type(e).__name__))
 
+    def _same_site(self, post=False):
+        """With --agents a request can start work, so refuse other websites: the Host must be this loopback address (stops
+        DNS rebinding), and a POST must be JSON from this page (stops cross-site forms and fetches)."""
+        if RUNNER is None:
+            return True
+        host = self.headers.get('Host') or ''
+        if host not in {f'{h}:{self.server.server_port}' for h in ('127.0.0.1', 'localhost')}:
+            return False
+        if not post:
+            return True
+        ctype = (self.headers.get('Content-Type') or '').split(';')[0].strip().lower()
+        return ctype == 'application/json' and self.headers.get('Origin') in (None, f'http://{host}')
+
     def do_GET(self):
         u = urlparse(self.path)
+        if not self._same_site():
+            return self._send(403, dict(error='refused: unexpected Host header'))
         if u.path in GET_ROUTES:
             return self._api(GET_ROUTES[u.path], parse_qs(u.query))
         rel = 'index.html' if u.path in ('/', '') else u.path.lstrip('/')
@@ -372,11 +458,17 @@ class Handler(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         if u.path not in POST_ROUTES:
             return self._send(404, dict(error='not found'))
+        if not self._same_site(post=True):
+            return self._send(403, dict(error='refused: only this page may call the API'))
         n = int(self.headers.get('Content-Length') or 0)
+        if not 0 <= n <= MAX_BODY:
+            return self._send(413, dict(error='request too large'))
         try:
             body = json.loads(self.rfile.read(n) or b'{}')
         except json.JSONDecodeError:
             return self._send(400, dict(error='invalid JSON'))
+        if not isinstance(body, dict):
+            return self._send(400, dict(error='expected a JSON object'))
         self._api(POST_ROUTES[u.path], body)
 
 
@@ -384,13 +476,38 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument('--port', type=int, default=8765)
     ap.add_argument('--host', default='127.0.0.1')
+    ap.add_argument('--agents', action='store_true', help='allow registering requirements and launching squads, in a separate demo copy')
+    ap.add_argument('--reset', action='store_true', help='with --agents: recreate the demo copy from the project')
+    ap.add_argument('--workspace', default='~/.cache/tpch-squad-demo', help='with --agents: folder of the demo copy (default %(default)s)')
+    ap.add_argument('--claude', default='claude', help='with --agents: Claude Code command (default %(default)s)')
+    ap.add_argument('--budget', type=float, default=5.0, help='with --agents: most US dollars per stage (default %(default)s)')
+    ap.add_argument('--timeout', type=int, default=1200, help='with --agents: most seconds per stage (default %(default)s)')
     a = ap.parse_args()
+    global RUNNER
+    if a.reset and not a.agents:
+        ap.error('--reset needs --agents')
+    if a.agents:
+        if a.host not in ('127.0.0.1', 'localhost'):
+            ap.error('--agents works only on this machine (127.0.0.1)')
+        if 'DEMO_ROOT' not in os.environ:   # prepare the copy, then start again with dp.py and all paths inside it
+            try:
+                ws, made = squad_runner.prepare_workspace(REPO, a.workspace, a.reset)
+            except squad_runner.RunError as e:
+                ap.error(str(e))
+            print(f"Demo copy {'created' if made else 'reused (--reset starts fresh)'}: {ws}", flush=True)
+            env = {k: v for k, v in os.environ.items() if k not in ('DP_STORE', 'DP_RAW', 'DP_INTAKE', 'DP_REQ', 'DP_SQUAD', 'DP_ACTOR')}
+            os.execve(sys.executable, [sys.executable, os.path.abspath(__file__), *sys.argv[1:]], dict(env, DEMO_ROOT=ws))
+        RUNNER = squad_runner.Runner(dp, ROOT, a.claude, a.budget, a.timeout)
     srv = ThreadingHTTPServer((a.host, a.port), Handler)
-    print(f'Data product demo on http://{a.host}:{a.port}  (store: {dp.STORE})')
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    print(f'Data product demo on http://{a.host}:{a.port}  (store: {dp.STORE}, squads: {"can be launched" if RUNNER else "off"})', flush=True)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
         pass
+    finally:
+        if RUNNER:
+            RUNNER.stop()
 
 
 if __name__ == '__main__':

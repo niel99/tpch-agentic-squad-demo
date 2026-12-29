@@ -24,6 +24,7 @@ con = dp.connect('sales_margin_pnl', '1.3.0', raw=True)   # a specific version (
 - Send precise feedback to the data-engineer: product, version, column, query, expected vs actual.
 
 ## Rules
+- Every new requirement has a record in `data_products/intake/REQ-<n>.json` that locks it to one owning squad (`python3 data_products/dp.py requirement list`). Work only on requirements owned by your squad, never edit a record, and never approve one: a person does that with `dp.py requirement approve`.
 - Read-only. You do not run `dp.py build/promote/deprecate/withdraw` or `release` commands. Reading commands (`dp.py list`, `release show`, `release plan`, `consumers`, `verify`) are fine.
 - Every number comes from a query you ran, with its grain, filters and release id or version. Say when something is a hypothesis.
 - Watch for fan-out joins, double counting, and synthetic-data artifacts.

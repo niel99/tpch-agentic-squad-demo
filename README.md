@@ -13,7 +13,7 @@ Each agent is defined in [`.claude/agents/`](.claude/agents/) with its own role,
 | `financial-analyst` | finance | Defines which finance products and KPIs are needed, with exact formulas | Requirements in `data_products/requirements/` |
 | `data-analyst` | finance | Profiles raw data, validates every product against raw, writes analyses | `data_products/analysis/` |
 | `data-engineer` | finance | Builds the finance marts, their tests and contracts | SQL, tests, contracts |
-| `operations-manager` | ops | Defines the operations team's requirements (fulfilment, delivery, inventory) | `docs/ops_requirements.md` |
+| `operations-manager` | ops | Defines the operations team's requirements (fulfilment, delivery, inventory) | Requirements in `data_products/requirements/ops_*.md` |
 | `ops-data-engineer` | ops | Builds, versions and promotes the ops products | Ops marts |
 | `platform-engineer` | platform | Owns shared staging and core, handles change requests, cuts releases | Core models, releases |
 
@@ -68,11 +68,15 @@ data_products/
   sql/                    layered build SQL (10 staging, 20-30 core, 40-92 marts); sql/legacy = pre-versioning
   tests/                  per-product SQL tests, release/ cross-product tests, concurrency/ suite, legacy/
   contracts/              one contract per product + VERSIONING.md
-  requirements/           finance requirements
+  intake/                 one record per new requirement, locked to its owning squad (REQ-0001.json, ...)
+  requirements/           finance and ops requirement specs
   analysis/               profile, validation record, validation query scripts and outputs
   store/                  registry.json, audit.log, backups/ (the .duckdb version files are not tracked)
 demo/
-  server.py               read-only JSON API over dp.py + static file server
+  server.py               JSON API over dp.py + static file server (read-only unless --agents)
+  squad_runner.py         launches the owning squad on a requirement, in a demo copy
+  ownership_guard.py      hook that blocks edits outside the requirement's files
+  tests/                  launcher tests with a stub instead of Claude
   static/                 frontend (plain HTML/CSS/JS, no build step, no CDN)
 docs/                     user documentation (start at docs/README.md)
 ```
@@ -102,7 +106,9 @@ This builds every product as v1.0.0 in dependency order, each as its owning squa
 ```bash
 python3 demo/server.py        # http://127.0.0.1:8765
 ```
-See [demo/README.md](demo/README.md) for a five-minute demo script. The frontend is read-only: it can re-run tests and checksum verification but never changes the store.
+See [demo/README.md](demo/README.md) for a five-minute demo script. By default the frontend is read-only: it can re-run tests and checksum verification but never changes the store.
+
+To take a new requirement live, start it with `python3 demo/server.py --agents`. The **New requirements** page then registers a request, locks it to one owning squad, and launches that squad's agents in a separate demo copy. You approve before anything is promoted. Instructions are in [demo/README.md](demo/README.md#new-requirements-launching-a-squad-live).
 
 ## Working with the store
 
@@ -111,6 +117,8 @@ python3 data_products/dp.py list                     # versions, status, tests, 
 python3 data_products/dp.py verify                   # recompute checksums against the registry
 python3 data_products/dp.py squads                   # squads, members, owned products
 python3 data_products/dp.py test order_backlog       # re-run a product's tests
+python3 data_products/dp.py requirement add returns_impact --owner finance --title "..." --question "..."
+python3 data_products/dp.py requirement list         # who owns which requirement, and its state
 python3 data_products/dp.py --as finance build sales_margin_pnl 1.1.0 --notes "what and why"
 python3 data_products/dp.py --as finance promote sales_margin_pnl 1.1.0
 python3 data_products/dp.py --as platform release plan
@@ -128,7 +136,7 @@ con = dp.connect('order_backlog', '1.0.0')       # one product, pinned version
 ## Running the agents
 
 Open the repository in Claude Code and address an agent by name, for example:
-- "Use the financial-analyst to propose a returns-impact data product."
+- "Use the financial-analyst to propose a returns-impact data product." (register it first with `dp.py requirement add`; a new product can't be built without a requirement)
 - "Have the data-engineer build it as a new version, then the data-analyst validate it against raw."
 - "Ask the platform-engineer to cut a new release."
 
