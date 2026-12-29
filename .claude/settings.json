@@ -1,7 +1,7 @@
 {
   "permissions": {
     "deny": [
-      "Read(./Assignment_Multi_Agent_Architecture.pdf)"
+      "Read(./*.pdf)"
     ]
   },
   "env": {
