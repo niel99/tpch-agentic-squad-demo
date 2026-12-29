@@ -10,6 +10,7 @@ Why: several squads (platform, finance, ops) build data products on one warehous
 data_products/
   squads.json              squads and their members (agent names)
   products/<product>.json  one manifest per product: owner squad, layer, schemas, sql, tests, deps (squads add products without editing a shared file)
+  intake/REQ-<n>.json      one record per new requirement, locked to its owning squad (written only by `dp.py requirement`)
   requests/                cross-squad change requests, one file each (see requests/README.md)
   tests/<product>.sql      product tests;  tests/release/*.sql  cross-product release tests (`-- requires:` header)
   store/
@@ -37,6 +38,20 @@ Grouping decision: one file per contract-level product (a product with its compa
 - Every change is appended to `store/audit.log` (time, action, squad, actor, product, version, pins, release).
 - Need something in another squad's product? File `requests/<from>-to-<owner>-<slug>.md`; do not re-derive it in your own product.
 - Limits: this is an accountability check on a shared local filesystem, not access control. Anyone with shell access can set `DP_SQUAD` or edit files; real enforcement would need separate OS users or a server. `dp.py verify` and the audit log detect tampering afterwards.
+
+## New requirements
+Every new requirement is registered before work starts, and registration fixes its owner:
+```
+python3 data_products/dp.py requirement add <product> [--owner finance|ops] --title "..." --question "..." [--consumers "..."] [--acceptance "..."]
+python3 data_products/dp.py requirement list [product] | show REQ-0001
+python3 data_products/dp.py --as <owner> requirement approve REQ-0001 <version> | reject REQ-0001 --note "..."
+```
+- **One owner, fixed.** For an existing product it is the registry owner and cannot be chosen. A new product must name `finance` or `ops`; the `ops_` prefix goes with `ops` and only with it. `platform` takes only changes to the shared models.
+- **One open requirement per product.** While it is open, the product cannot be transferred.
+- **No requirement, no new product.** `build` refuses a product that has never been promoted unless its squad owns an open requirement for it. The products in `baseline_products` (`squads.json`) existed before this rule and are exempt. An owner can still build a new version of an existing product without one.
+- **Approval names one version.** While a requirement is open, `promote` accepts only the approved version, which must be tested and built after registration. Promoting it delivers the requirement.
+- **Launched squads are confined.** With `DP_REQ` set (the demo's launcher sets it), a process can build and promote only that requirement's product, cannot register, approve or reject, and cannot change releases before approval.
+- States: `open`, `approved`, `delivered`, `rejected`. Every decision is in `store/audit.log`.
 
 ## Registry schema (`store/registry.json`, schema_version 2)
 ```
@@ -81,7 +96,7 @@ Python: `import sys; sys.path.insert(0, 'data_products'); import dp`, then `con 
 - **Guards**: a version in the current release cannot be withdrawn; a release holding a withdrawn version cannot be read or published.
 
 ## How a squad changes a product safely
-1. Check that your squad owns it (`dp.py list`, owner column). If not, file a request (`requests/`).
+1. Check that your squad owns it (`dp.py list`, owner column). If not, file a request (`requests/`). A new product needs a registered requirement first (see "New requirements").
 2. Pick the change type and the next number (see semver below). Never reuse a number; `build` refuses an existing one.
 3. Edit only your product's SQL (`sql/`), tests (`tests/<product>.sql`) and manifest. Own objects use their schema (`core.`, `marts.`, `ops.`); upstream tables are `up_<upstream_product>.<schema>.<table>`; raw is `raw.<table>`. A new product is a new `products/<name>.json` with your squad as owner.
 4. `dp.py --as <squad> build <product> <new_version> --notes "what and why"` (default upstream = the release's versions; `--upstream dep=ver` to adopt another). The build reserves the version (exclusive create), builds in `store/.tmp/` against pinned read-only upstream files, runs the product's tests, checkpoints, checksums, `chmod a-w`, then publishes with an atomic link that fails if the target exists. If any test fails nothing is published.
@@ -101,7 +116,7 @@ MAJOR = breaking schema or definition change (column dropped/renamed/retyped, gr
 - Following one product's newest promoted version: `dp.connect('order_backlog')` (current). Current versions of different products may be built on different cores; do not combine them.
 - Never open a store file read-write. Deprecated versions still resolve; withdrawn ones need `allow_withdrawn` and should not be used.
 
-## Concurrency, ownership and release guarantees (tested in `tests/concurrency/test_versioning.py`, sandboxed, 51 checks)
+## Concurrency, ownership and release guarantees (tested in `tests/concurrency/test_versioning.py`, sandboxed, 71 checks)
 (a) a long read on a mart version runs while a new version of it is built, and the old file is byte-identical afterwards; (b) overwriting a published version fails (refusal in `build`, read-only file permissions, read-only connections); (c) publishing core v1.1.0 does not alter mart v1.0.0 results (it pins core v1.0.0), and a version whose own tests or pinned upstream's tests did not pass cannot be promoted; (d) builds of different products by two squads in parallel processes all succeed and are all registered; (e) of several parallel builds of the same product+version exactly one wins, the others refuse cleanly; (f) readers resolving `current` during repeated promotes only ever see the old or new version; (g) a squad cannot build, promote, deprecate or withdraw another squad's product, an actor outside the squad cannot act for it, no squad means no change, claiming a product by editing its manifest is refused, and the audit log records every change; (h) while platform promotes a new core and finance and ops migrate in parallel, the release keeps the old core until every consumer has moved, a mixed cut is refused, the release with the new core is cut automatically when the last consumer is promoted, and three readers reading releases throughout never see a mixed-core snapshot or totals that disagree; (i) a version in the current release cannot be withdrawn; (j) the cross-product tests fail for a P&L built on a different core than the release; (k) a build without `--upstream` pins the dependency's version in the current release, not a newer `current` that is not yet in a release, and promoting a core without cutting a release leaves the release unchanged; (l) a build killed with SIGKILL mid-way publishes nothing, and a retry of the same version reclaims the dead build's reservation and publishes; (m) hundreds of promotes racing another squad's build registration lose no registry update and are all audited; (n) a version pinned by a current downstream, or itself current, cannot be withdrawn, a current version cannot be deprecated, a deprecated version stays readable but cannot be promoted, and a withdrawn version cannot be built on, promoted or opened; (o) a breaking upstream schema change (a dropped column) makes the downstream build fail with nothing registered and no reservation or temp file left, while current, release and readers are unaffected; (p) an upstream file changed in place is refused by `build` and `promote` (size check) and flagged by `verify` (checksum).
 Limits: a single-version file supports many concurrent readers but not a writer, which is exactly why published files are never written. The registry is a local-filesystem JSON with flock; it is not safe on network filesystems without flock support. The raw database is assumed static (its size/mtime are recorded per build, not checksummed). Ownership is accountability, not access control (see above). A build killed with SIGKILL leaves its temp file (`.tmp/<product>-v<version>-<pid>.duckdb` and `.wal`) and its `.reserve-v<version>` file; the next build of that version reclaims the reservation, but nothing removes the temp files (delete them by hand when no build is running).
 

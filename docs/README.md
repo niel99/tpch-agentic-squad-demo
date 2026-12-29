@@ -26,7 +26,7 @@ Related project files (source of truth, not duplicated here):
 | `marts.order_backlog*` | How much is in open orders? | 109.19bn open = 5.51bn `pre_cutoff` (genuine, 0-120 days old) + 103.68bn `post_cutoff_artifact`; always quote both. Pre-cutoff only = 2.53% of net revenue (`pre_cutoff_backlog_share`) |
 
 ## Two ops products (OUTSIDE the original finance scope)
-Added by a separate session for an Operations Manager, not requested by the finance analyst: `ops.delivery_performance` (+ `supplier_delivery_scorecard`) in product `ops_delivery_performance`, and `ops.inventory_supply_coverage` (+ `_supplier`) in product `ops_inventory_supply_coverage`. Data validated against raw (see `validation.md` round 3); requirements and an earlier validation are in [ops_requirements.md](ops_requirements.md) and [ops_validation.md](ops_validation.md) (written against the legacy file).
+Added by a separate session for an Operations Manager, not requested by the finance analyst: `ops.delivery_performance` (+ `supplier_delivery_scorecard`) in product `ops_delivery_performance`, and `ops.inventory_supply_coverage` (+ `_supplier`) in product `ops_inventory_supply_coverage`. Data validated against raw (see `validation.md` round 3); requirements and an earlier validation are in `data_products/requirements/ops_*.md` (start with `ops_README.md`) and [ops_validation.md](ops_validation.md) (written against the legacy file).
 
 Rounding policy: every mart stores full precision (money DECIMAL, ratios DOUBLE). Round only when presenting (for example bn with 2 decimals, percentages with 1 to 3 decimals); never round inside a query that is then summed or divided.
 

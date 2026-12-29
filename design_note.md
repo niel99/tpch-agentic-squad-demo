@@ -111,15 +111,16 @@ Three things stand out:
 
 Here is the order-backlog product (money tied up in orders not yet shipped) as an example:
 
-1. **The financial analyst writes a requirement:** the business question, who will use the answer, the exact formula for each number, and the tests that prove it's right.
-2. **The data analyst profiles the raw data**, so the requirement rests on facts rather than guesses: date ranges, gaps, odd distributions.
-3. **The data engineer builds the product** in layers. A clean copy of the raw data feeds a shared, conformed core, which feeds the finance-ready tables. The engineer also writes tests and a contract.
-4. **The build runs the tests automatically.** If a single test fails, the new version is not published.
-5. **The data analyst validates it** by recomputing the numbers from raw data, without relying on the engineer's tests.
-6. **The owning squad promotes it**, which makes the new version the "current" one.
-7. **The platform engineer cuts a release**, once cross-product checks confirm the new version agrees with everything else.
+1. **The request is registered and gets one owning squad.** That owner can't change while the request is open, and a new product can't be built without it.
+2. **The financial analyst writes a requirement:** the business question, who will use the answer, the exact formula for each number, and the tests that prove it's right.
+3. **The data analyst profiles the raw data**, so the requirement rests on facts rather than guesses: date ranges, gaps, odd distributions.
+4. **The data engineer builds the product** in layers. A clean copy of the raw data feeds a shared, conformed core, which feeds the finance-ready tables. The engineer also writes tests and a contract.
+5. **The build runs the tests automatically.** If a single test fails, the new version is not published.
+6. **The data analyst validates it** by recomputing the numbers from raw data, without relying on the engineer's tests.
+7. **The owning squad promotes it**, once a person has approved that exact version for the request. That makes the new version the "current" one.
+8. **The platform engineer cuts a release**, once cross-product checks confirm the new version agrees with everything else.
 
-Today all current products pass their own tests (108 in total) and the release passes its 17 cross-product tests. A separate concurrency test suite (51 checks) covers what happens when squads build, promote and read at the same time, when a build crashes halfway, and when a shared upstream changes in a way that breaks the products built on it.
+Today all current products pass their own tests (108 in total) and the release passes its 17 cross-product tests. A separate concurrency test suite (71 checks) covers what happens when squads build, promote and read at the same time, when a build crashes halfway, and when a shared upstream changes in a way that breaks the products built on it.
 
 ---
 
@@ -168,7 +169,7 @@ The demo keeps everything on one machine so the ideas are easy to see. The same 
 
 1. **Put a small service in front of the store,** so ownership is enforced centrally when many people and agents share it.
 2. **Version the raw data,** or at least checksum it, so a build can prove which input it used.
-3. **Automate the hand-offs:** a new requirement opens a task for the engineer, a published version triggers the analyst's validation, and passing validation proposes a promotion.
+3. **Run the hand-offs as a service.** The demo already launches a squad from a registered request and pauses for approval, on one machine and one request at a time. A shared version needs a queue, logins and notifications.
 4. **Use real data with history** (cost history, stock movements, a real "as-of" date), so the products answer questions the synthetic data can't.
 5. **Clean up after crashed builds** automatically, so temporary files from an interrupted build are removed without anyone stepping in.
 

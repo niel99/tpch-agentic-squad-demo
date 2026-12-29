@@ -5,10 +5,13 @@ Layout  : store/<layer>/<product>/v<MAJOR.MINOR.PATCH>/<product>.duckdb  (one fi
 Registry: store/registry.json  (atomic replace under an flock): versions, `current` pointer per product, owner per product,
           releases (immutable consistent sets of product versions) and the `current_release` pointer.
 Products: products/<product>.json, one manifest per product (owner squad, SQL, tests, deps). Squads: squads.json.
-Audit   : store/audit.log, one JSON line per state change (build, promote, deprecate, withdraw, transfer, release).
+Intake  : intake/REQ-<n>.json, one record per new requirement, locked to exactly one owning squad (see "requirements").
+Audit   : store/audit.log, one JSON line per state change (requirement, build, promote, deprecate, withdraw, transfer, release).
 
 Rules   : a published file is never modified or deleted; a rebuild is a NEW version; builds read upstream only from
           pinned, published, read-only versions; only the owning squad may build/promote/deprecate/withdraw a product;
+          a new product needs a registered requirement owned by the squad that builds it; while a requirement is open, only
+          the version approved for it can be promoted;
           a release contains one version per product and every pin inside it matches the release (one core for all),
           and it passes the cross-product tests in tests/release/ before readers can see it.
 Reading : connect_release() = one consistent snapshot of every product (recommended); connect(p, 'release'|'current'|'1.2.0').
@@ -16,7 +19,9 @@ Acting  : state changes need the acting squad: --as <squad> (and optionally --ac
 
 Library : from dp import connect, connect_release, build, promote, cut_release, publish_release, deprecate, withdraw, ...
 CLI     : python3 dp.py --help
-Env     : DP_STORE (store root, default data_products/store), DP_RAW (raw tpch db, default tpch_sf1.duckdb)
+Env     : DP_STORE (store root, default data_products/store), DP_RAW (raw tpch db, default tpch_sf1.duckdb),
+          DP_INTAKE (requirement records, default data_products/intake), DP_REQ (set for a squad launched on one requirement:
+          the process may then change only that requirement's product, and cannot approve it)
 """
 import sys, os, re, json, time, glob, getpass, hashlib, fcntl, datetime, argparse, contextlib, shutil
 import duckdb
@@ -25,10 +30,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 STORE = os.environ.get('DP_STORE', f'{HERE}/store')
 RAW = os.environ.get('DP_RAW', f'{ROOT}/tpch_sf1.duckdb')
+INTAKE = os.environ.get('DP_INTAKE', f'{HERE}/intake')
 PRODUCTS_DIR = f'{HERE}/products'
 SQUADS_FILE = f'{HERE}/squads.json'
 RELEASE_TESTS_DIR = f'{HERE}/tests/release'
 SEMVER = re.compile(r'^\d+\.\d+\.\d+$')
+PRODUCT_NAME = re.compile(r'^[a-z][a-z0-9]*(_[a-z0-9]+)*$')
+REQ_ID = re.compile(r'^REQ-\d{4,}$')
 REGISTRY_SCHEMA_VERSION = 2
 
 
@@ -80,16 +88,23 @@ def _topo_order(products):
     return order
 
 
-def _load_squads():
-    return json.load(open(SQUADS_FILE))['squads']
+def _load_catalogue():
+    cfg = json.load(open(SQUADS_FILE))
+    products, squads = _load_products(), cfg['squads']
+    for p, m in products.items():
+        if m['owner'] not in squads:
+            raise DPError(f"products/{p}.json: owner '{m['owner']}' is not a squad in squads.json")
+    return products, _topo_order(products), squads, cfg.get('baseline_products', [])
 
 
-PRODUCTS = _load_products()
-BUILD_ORDER = _topo_order(PRODUCTS)
-SQUADS = _load_squads()
-for _p, _m in PRODUCTS.items():
-    if _m['owner'] not in SQUADS:
-        raise DPError(f"products/{_p}.json: owner '{_m['owner']}' is not a squad in squads.json")
+PRODUCTS, BUILD_ORDER, SQUADS, BASELINE_PRODUCTS = _load_catalogue()
+
+
+def reload():
+    """Re-read manifests and squads (for a long-running reader such as the demo server). All or nothing: a manifest that
+    is broken or half-written raises and leaves the loaded catalogue as it was."""
+    global PRODUCTS, BUILD_ORDER, SQUADS, BASELINE_PRODUCTS
+    PRODUCTS, BUILD_ORDER, SQUADS, BASELINE_PRODUCTS = _load_catalogue()
 
 
 def _now():
@@ -151,6 +166,164 @@ def _require_owner(product, squad, action, reg=None):
     if o != squad:
         raise DPError(f"squad '{squad}' may not {action} {product}: it is owned by squad '{o}'. Read it freely; "
                       f"to change it, file a request in data_products/requests/ for squad '{o}'")
+
+
+# ---- requirements: every new requirement is locked to one owning squad before any work starts -----------------------
+def _req_path(rid):
+    if not REQ_ID.match(rid or ''):
+        raise DPError(f'bad requirement id {rid!r}')
+    return f'{INTAKE}/{rid}.json'
+
+
+def load_requirement(rid):
+    try:
+        with open(_req_path(rid)) as f:
+            return json.load(f)
+    except FileNotFoundError:
+        raise DPError(f'requirement {rid} not found')
+
+
+def _write_requirement(rec):
+    os.makedirs(INTAKE, exist_ok=True)
+    path = _req_path(rec['id'])
+    tmp = f'{path}.{os.getpid()}.tmp'
+    with open(tmp, 'w') as f:
+        json.dump(rec, f, indent=2)
+        f.write('\n')
+    os.replace(tmp, path)
+
+
+def requirement_state(rec, reg=None):
+    """open -> approved -> delivered, or rejected. `delivered` is derived: the approved version was promoted."""
+    if rec['status'] != 'approved':
+        return rec['status']
+    reg = reg if reg is not None else load_registry()
+    e = reg['products'].get(rec['product'], {}).get('versions', {}).get(rec['approved_version']) or {}
+    return 'delivered' if (e.get('promoted_at') or '') >= rec['approved_at'] else 'approved'
+
+
+def list_requirements(product=None, reg=None):
+    reg = reg if reg is not None else load_registry()
+    out = []
+    for f in sorted(glob.glob(f'{INTAKE}/REQ-*.json')):
+        with open(f) as fh:
+            rec = json.load(fh)
+        if product in (None, rec['product']):
+            out.append(dict(rec, state=requirement_state(rec, reg)))
+    return out
+
+
+def open_requirement(product, reg=None):
+    return next((r for r in list_requirements(product, reg) if r['state'] in ('open', 'approved')), None)
+
+
+def _refuse_in_run(what):
+    if os.environ.get('DP_REQ'):
+        raise DPError(f"a squad launched on {os.environ['DP_REQ']} may not {what}; that decision belongs to a person")
+
+
+def register_requirement(product, title, question, owner=None, consumers='', acceptance='', requested_by=None):
+    """Record a new requirement and lock its owner. Existing product: the owner is the registry's and cannot be chosen.
+    New product: `owner` must be a product squad (not platform), and the `ops_` prefix must match the squad."""
+    _refuse_in_run('register requirements')
+    product, title, question = product.strip(), title.strip(), question.strip()
+    if not PRODUCT_NAME.match(product) or len(product) > 60:
+        raise DPError(f'bad product name {product!r}: use lower case words joined by _ (at most 60 characters)')
+    if not title or not question:
+        raise DPError('a requirement needs a title and a business question')
+    if owner and owner not in SQUADS:
+        raise DPError(f'unknown squad {owner!r} (squads: {", ".join(SQUADS)})')
+    with _registry_txn() as reg:
+        if product in PRODUCTS:
+            kind, locked = 'change', owner_of(product, reg)
+            if owner and owner != locked:
+                raise DPError(f"{product} is owned by squad '{locked}'; a requirement for it cannot be given to '{owner}'")
+        else:
+            kind, locked = 'new', owner
+            if not locked:
+                raise DPError(f'{product} is a new product: name its owning squad')
+            if locked == 'platform':
+                raise DPError("squad 'platform' owns only the shared models; a new data product belongs to a product squad")
+            if product.startswith('ops_') != (locked == 'ops'):
+                raise DPError(f"product names starting with 'ops_' belong to squad 'ops' and only to it; {product!r} does not fit squad '{locked}'")
+        busy = open_requirement(product, reg)
+        if busy:
+            raise DPError(f"{product} already has an open requirement ({busy['id']}, squad '{busy['owner']}'); finish or reject it first")
+        ids = [int(os.path.basename(f)[4:-5]) for f in glob.glob(f'{INTAKE}/REQ-*.json')]
+        rec = dict(id=f'REQ-{max(ids or [0]) + 1:04d}', product=product, kind=kind, owner=locked, title=title, question=question,
+                   consumers=consumers.strip(), acceptance=acceptance.strip(), status='open', created_at=_now(),
+                   created_by=requested_by or f'user:{getpass.getuser()}')
+        _write_requirement(rec)
+        _audit('requirement_registered', locked, rec['created_by'], product=product, requirement=rec['id'], notes=f"{rec['id']}: {title}")
+    return rec
+
+
+def _decide(rid, squad, actor, verb):
+    _refuse_in_run(f'{verb} a requirement')
+    squad, actor = acting(squad, actor)
+    rec = load_requirement(rid)
+    if rec['owner'] != squad:
+        raise DPError(f"squad '{squad}' may not {verb} {rid}: it is owned by squad '{rec['owner']}'")
+    return rec, squad, actor
+
+
+def approve_requirement(rid, version, squad=None, actor=None):
+    """Allow ONE built, tested version to be promoted for this requirement. Owning squad, never the launched agents."""
+    with _registry_txn() as reg:
+        rec, squad, actor = _decide(rid, squad, actor, 'approve')
+        if requirement_state(rec, reg) not in ('open', 'approved'):
+            raise DPError(f'{rid} is {requirement_state(rec, reg)}')
+        e = reg['products'].get(rec['product'], {}).get('versions', {}).get(version)
+        if not e:
+            raise DPError(f"{rec['product']} v{version} not found")
+        if not e['tests_passed'] or e['status'] != 'published':
+            raise DPError(f"{rec['product']} v{version} cannot be approved (status {e['status']}, tests_passed={e['tests_passed']})")
+        if e['built_at'] < rec['created_at']:
+            raise DPError(f"{rec['product']} v{version} was built before {rid} was registered")
+        rec.update(status='approved', approved_version=version, approved_at=_now(), approved_by=dict(squad=squad, actor=actor))
+        _write_requirement(rec)
+        _audit('requirement_approved', squad, actor, product=rec['product'], version=version, requirement=rid, notes=f'{rid}: approved v{version}')
+    return rec
+
+
+def reject_requirement(rid, note='', squad=None, actor=None):
+    with _registry_txn() as reg:
+        rec, squad, actor = _decide(rid, squad, actor, 'reject')
+        if requirement_state(rec, reg) not in ('open', 'approved'):
+            raise DPError(f'{rid} is {requirement_state(rec, reg)}')
+        rec.update(status='rejected', rejected_at=_now(), rejected_by=dict(squad=squad, actor=actor), rejected_note=note)
+        _write_requirement(rec)
+        _audit('requirement_rejected', squad, actor, product=rec['product'], requirement=rid, notes=f'{rid}: {note}'.rstrip(': '))
+    return rec
+
+
+def _requirement_gate(product, squad, action, reg, version=None):
+    """Called next to _require_owner by every product state change."""
+    run = os.environ.get('DP_REQ')
+    if run:
+        rec = load_requirement(run)
+        if (rec['product'], rec['owner']) != (product, squad):
+            raise DPError(f"this run was launched for {run} ({rec['product']}, squad '{rec['owner']}'); it may not {action} {product} as '{squad}'")
+        if action not in ('build', 'promote'):
+            raise DPError(f'a squad launched on {run} may not {action} {product}')
+    req = open_requirement(product, reg)
+    if req and req['owner'] != squad:
+        raise DPError(f"{req['id']} gives {product} to squad '{req['owner']}'; squad '{squad}' may not {action} it")
+    if not req and product not in BASELINE_PRODUCTS and not reg['products'].get(product, {}).get('current'):
+        raise DPError(f"{product} is a new product without an open requirement; register one first: "
+                      f"dp.py requirement add {product} --owner {squad} --title ... --question ...")
+    if action == 'promote' and req and (req['state'] != 'approved' or req['approved_version'] != version):
+        raise DPError(f"{product} v{version} is not approved for {req['id']}"
+                      + (f" (approved: v{req['approved_version']})" if req['state'] == 'approved' else '')
+                      + f"; a person must run: dp.py --as {squad} requirement approve {req['id']} {version}")
+    if action == 'transfer' and req:
+        raise DPError(f"{product} has an open requirement ({req['id']}); its owner is locked until that is delivered or rejected")
+
+
+def _release_gate():
+    run = os.environ.get('DP_REQ')
+    if run and requirement_state(load_requirement(run)) not in ('approved', 'delivered'):
+        raise DPError(f'{run} is not approved yet; a launched squad may not change releases')
 
 
 def _audit(action, squad, actor, **kw):
@@ -342,6 +515,7 @@ def build(product, new_version, upstream=None, notes='', skip_tests=False, extra
         raise DPError(f'unknown product {product}')
     squad, actor = acting(squad, actor)
     _require_owner(product, squad, 'build')
+    _requirement_gate(product, squad, 'build', load_registry())
     if not SEMVER.match(new_version):
         raise DPError(f'bad version {new_version!r}; use MAJOR.MINOR.PATCH')
     spec = PRODUCTS[product]
@@ -427,6 +601,7 @@ def build(product, new_version, upstream=None, notes='', skip_tests=False, extra
             change_notes=notes, duckdb_version=duckdb.__version__, extra_sql=bool(extra_sql))
         with _registry_txn() as reg:
             _require_owner(product, squad, 'build', reg)          # re-check: ownership may have moved during the build
+            _requirement_gate(product, squad, 'build', reg)
             prod = reg['products'].setdefault(product, dict(layer=spec['layer'], description=spec['doc'], current=None, versions={}))
             prod.setdefault('owner', spec['owner'])
             if new_version in prod['versions']:
@@ -460,6 +635,7 @@ def promote(product, version, squad=None, actor=None, cut_release=False, verbose
     squad, actor = acting(squad, actor)
     with _registry_txn() as reg:
         _require_owner(product, squad, 'promote', reg)
+        _requirement_gate(product, squad, 'promote', reg, version)
         p = reg['products'].get(product)
         e = p and p['versions'].get(version)
         if not e:
@@ -492,7 +668,10 @@ def promote(product, version, squad=None, actor=None, cut_release=False, verbose
 def _set_status(product, version, status, note, squad, actor):
     squad, actor = acting(squad, actor)
     with _registry_txn() as reg:
-        _require_owner(product, squad, {'deprecated': 'deprecate', 'withdrawn': 'withdraw'}[status], reg)
+        verb = {'deprecated': 'deprecate', 'withdrawn': 'withdraw'}[status]
+        _require_owner(product, squad, verb, reg)
+        if os.environ.get('DP_REQ'):
+            _requirement_gate(product, squad, verb, reg)
         p = reg['products'].get(product)
         e = p and p['versions'].get(version)
         if not e:
@@ -537,6 +716,7 @@ def transfer(product, new_owner, squad=None, actor=None):
         cur = p.get('owner') or PRODUCTS[product]['owner']
         if cur != squad:
             raise DPError(f"only the current owner '{cur}' may transfer {product}")
+        _requirement_gate(product, squad, 'transfer', reg)
         if PRODUCTS[product]['owner'] != new_owner:
             raise DPError(f"set \"owner\": \"{new_owner}\" in products/{product}.json first, then transfer")
         p['owner'] = new_owner
@@ -647,6 +827,7 @@ def cut_release(squad=None, actor=None, overrides=None, notes='', publish=True, 
     current). If another release was published while this one was being tested, this one is kept as a candidate and
     the pointer is not moved (no older composition overwrites a newer one)."""
     squad, actor = acting(squad, actor)
+    _release_gate()
     overrides = overrides or {}
     reg = load_registry()
     for p, v in overrides.items():
@@ -708,6 +889,7 @@ def try_cut_release(squad=None, actor=None, notes='', verbose=True):
 def publish_release(rid, squad=None, actor=None):
     """Point `current_release` at an existing release (e.g. roll back). Re-checked for consistency and withdrawals."""
     squad, actor = acting(squad, actor)
+    _release_gate()
     with _registry_txn() as reg:
         r = reg['releases'].get(rid)
         if not r:
@@ -812,6 +994,16 @@ def main(argv=None):
     sp.add_parser('squads', parents=[common], help='squads, members and the products they own')
     sp.add_parser('migrate', parents=[common], help='registry v1 -> v2 (owners, releases); idempotent')
     r = sp.add_parser('resolve', parents=[common]); r.add_argument('product'); r.add_argument('version', nargs='?')
+    q = sp.add_parser('requirement', parents=[common], help='register, list, approve or reject new requirements')
+    qs = q.add_subparsers(dest='qcmd', required=True)
+    qa = qs.add_parser('add', parents=[common], help='register a requirement and lock its owning squad'); qa.add_argument('product')
+    qa.add_argument('--title', required=True); qa.add_argument('--question', required=True)
+    qa.add_argument('--owner', help='owning squad; required for a new product, fixed by the registry for an existing one')
+    qa.add_argument('--consumers', default=''); qa.add_argument('--acceptance', default='')
+    qs.add_parser('list', parents=[common]).add_argument('product', nargs='?')
+    qs.add_parser('show', parents=[common]).add_argument('id')
+    qp = qs.add_parser('approve', parents=[common], help='allow one built version to be promoted (owning squad)'); qp.add_argument('id'); qp.add_argument('version')
+    qr = qs.add_parser('reject', parents=[common], help='close without delivering (owning squad)'); qr.add_argument('id'); qr.add_argument('--note', default='')
     rel = sp.add_parser('release', parents=[common], help='consistent snapshots of all products')
     rs = rel.add_subparsers(dest='rcmd', required=True)
     rc = rs.add_parser('cut', parents=[common], help='compose, check, test and publish a release')
@@ -857,6 +1049,21 @@ def main(argv=None):
         elif a.cmd == 'squads':
             for s, d in SQUADS.items():
                 print(f"{s}: members {d['members']}; owns {[p for p in BUILD_ORDER if PRODUCTS[p]['owner'] == s]}\n  {d['description']}")
+        elif a.cmd == 'requirement':
+            if a.qcmd == 'add':
+                r = register_requirement(a.product, a.title, a.question, a.owner, a.consumers, a.acceptance)
+                print(f"{r['id']} registered: {r['kind']} requirement for {r['product']}, owned by squad '{r['owner']}'")
+            elif a.qcmd == 'list':
+                for r in list_requirements(a.product):
+                    print(f"{r['id']} {r['state']:10} {r['owner']:9} {r['kind']:7} {r['product']:34} {r['title']}")
+            elif a.qcmd == 'show':
+                r = load_requirement(a.id)
+                print(json.dumps(dict(r, state=requirement_state(r)), indent=2))
+            elif a.qcmd == 'approve':
+                r = approve_requirement(a.id, a.version, sq, ac)
+                print(f"{r['id']}: {r['product']} v{a.version} approved; promote it with dp.py --as {r['owner']} promote {r['product']} {a.version}")
+            elif a.qcmd == 'reject':
+                print(reject_requirement(a.id, a.note, sq, ac)['id'], 'rejected')
         elif a.cmd == 'migrate':
             print('owners set:', migrate(sq, ac))
         elif a.cmd == 'release':

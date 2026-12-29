@@ -17,7 +17,9 @@ Runs in a SANDBOX store (data_products/.sandbox) whose existing files are hard l
 (m) promotes racing another build's registration lose no registry update
 (n) deprecate/withdraw guards: pinned-by-current and current versions are protected; withdrawn versions are unusable
 (o) a breaking upstream schema change makes the downstream build fail cleanly, leaving current/release/readers intact
-(p) an upstream file changed in place is refused by build and promote and flagged by verify"""
+(p) an upstream file changed in place is refused by build and promote and flagged by verify
+(q) requirements: each new requirement is locked to one owning squad; no build without one for a new product, no promote
+    before a person approves that exact version, and a launched squad can neither approve itself nor touch other products"""
 import sys, os, shutil, json, time, subprocess, hashlib, signal, contextlib, io
 HERE = os.path.dirname(os.path.abspath(__file__))
 DPDIR = os.path.dirname(os.path.dirname(HERE))
@@ -86,8 +88,8 @@ def sha(p):
     return h.hexdigest()
 
 def cli(squad, *args, **kw):
-    env = dict(os.environ, DP_STORE=SB)
-    env.pop('DP_SQUAD', None); env.pop('DP_ACTOR', None)
+    env = dict(os.environ, DP_STORE=SB, DP_INTAKE=f'{SB}/intake')
+    env.pop('DP_SQUAD', None); env.pop('DP_ACTOR', None); env.pop('DP_REQ', None)
     if squad:
         env['DP_SQUAD'] = squad
     return subprocess.Popen([PY, DP, *args], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, **kw)
@@ -111,8 +113,8 @@ for pn, p in reg0['products'].items():
     for v, e in p['versions'].items():
         real_before[(pn, v)] = sha(f"{REAL}/{e['file']}")
 setup()
-os.environ['DP_STORE'] = SB
-os.environ.pop('DP_SQUAD', None); os.environ.pop('DP_ACTOR', None)
+os.environ['DP_STORE'] = SB; os.environ['DP_INTAKE'] = f'{SB}/intake'
+os.environ.pop('DP_SQUAD', None); os.environ.pop('DP_ACTOR', None); os.environ.pop('DP_REQ', None)
 sys.path.insert(0, DPDIR)
 import dp
 import duckdb
@@ -433,6 +435,61 @@ with contextlib.redirect_stdout(io.StringIO()):
     bad_v = dp.verify()
 check('(p) a tampered upstream file is refused by build and promote', ok1 and ok2 and '1.4.0' not in dp.load_registry()['products']['order_backlog']['versions'], f'{d1} / {d2}')
 check('(p) verify flags exactly the tampered file', bad_v == [(CORE, '1.3.0')], str(bad_v))
+
+# (q) requirements and strict ownership
+def as_run(rid, fn):
+    os.environ['DP_REQ'] = rid
+    try:
+        return fn()
+    finally:
+        os.environ.pop('DP_REQ')
+reg_fn = lambda product, owner=None: dp.register_requirement(product, 'Title', 'Question?', owner)
+ok, d = refused(lambda: reg_fn('order_backlog', 'ops'), "owned by squad 'finance'")
+check("(q) a requirement for finance's product cannot be given to ops", ok, d)
+r1 = reg_fn('order_backlog')
+check('(q) without an owner given, an existing product locks to its registry owner', (r1['owner'], r1['kind']) == ('finance', 'change'), r1['id'])
+ok, d = refused(lambda: reg_fn('order_backlog'), 'already has an open requirement')
+check('(q) a second open requirement for the same product is refused', ok, d)
+ok, d = refused(lambda: reg_fn('returns_x'), 'name its owning squad')
+check('(q) a new product without an owner is refused', ok, d)
+ok, d = refused(lambda: reg_fn('returns_x', 'platform'), 'belongs to a product squad')
+check('(q) a new data product cannot be given to platform', ok, d)
+ok, d = refused(lambda: reg_fn('ops_returns_x', 'finance'), "belong to squad 'ops'"); ok2, d2 = refused(lambda: reg_fn('returns_x', 'ops'), "belong to squad 'ops'")
+check('(q) the ops_ name prefix and squad ops go together', ok and ok2, d)
+ok, d = refused(lambda: reg_fn('../evil', 'finance'), 'bad product name'); ok2, _ = refused(lambda: dp.load_requirement('../../squads'), 'bad requirement id')
+check('(q) names and ids that are not plain identifiers are refused', ok and ok2, d)
+man = dict(dp.PRODUCTS['order_backlog'], name='returns_x')
+dp.PRODUCTS['returns_x'] = man
+ok, d = refused(lambda: dp.build('returns_x', '1.0.0', squad='finance', verbose=False), 'without an open requirement')
+check('(q) a new product cannot be built without a requirement', ok, d)
+del dp.PRODUCTS['returns_x']; r2 = reg_fn('returns_x', 'finance'); dp.PRODUCTS['returns_x'] = dict(man, owner='ops')
+ok, d = refused(lambda: dp.build('returns_x', '1.0.0', squad='ops', verbose=False), "gives returns_x to squad 'finance'")
+check('(q) a manifest naming another squad cannot take over a registered requirement', ok, d)
+dp.PRODUCTS['returns_x'] = man
+ok, d = refused(lambda: as_run(r2['id'], lambda: dp.build('sales_margin_pnl', '7.0.0', squad='finance', verbose=False)), 'launched for')
+check("(q) a launched squad cannot build another product, even its own squad's", ok, d)
+as_run(r2['id'], lambda: dp.build('returns_x', '1.0.0', squad='finance', verbose=False))
+check('(q) the owning squad builds the new product for its requirement', dp.load_registry()['products']['returns_x']['owner'] == 'finance', r2['id'])
+ok, d = refused(lambda: dp.promote('returns_x', '1.0.0', squad='finance'), 'is not approved')
+check('(q) promote before approval is refused', ok, d)
+ok, d = refused(lambda: as_run(r2['id'], lambda: dp.approve_requirement(r2['id'], '1.0.0', 'finance')), 'belongs to a person')
+check('(q) a launched squad cannot approve its own requirement', ok, d)
+ok, d = refused(lambda: as_run(r2['id'], lambda: dp.cut_release('finance', verbose=False)), 'not approved yet')
+check('(q) a launched squad cannot change releases before approval', ok, d)
+ok, d = refused(lambda: dp.approve_requirement(r2['id'], '1.0.0', 'ops'), 'owned by squad'); ok2, d2 = refused(lambda: dp.approve_requirement(r1['id'], '1.0.0', 'finance'), 'cannot be approved' if dp.resolve('order_backlog')[0] == '1.0.0' else 'before')
+check('(q) approval by another squad, or of a version older than the requirement, is refused', ok and ok2, f'{d} / {d2}')
+ok, d = refused(lambda: dp.transfer('order_backlog', 'finance', squad='finance'), 'owner is locked')
+check('(q) ownership cannot be transferred while a requirement is open', ok, d)
+dp.approve_requirement(r2['id'], '1.0.0', 'finance'); dp.build('returns_x', '1.0.1', squad='finance', verbose=False)
+ok, d = refused(lambda: dp.promote('returns_x', '1.0.1', squad='finance'), 'approved: v1.0.0')
+check('(q) only the approved version can be promoted', ok, d)
+as_run(r2['id'], lambda: dp.promote('returns_x', '1.0.0', squad='finance'))
+check('(q) promoting the approved version delivers the requirement', dp.list_requirements('returns_x')[0]['state'] == 'delivered')
+dp.reject_requirement(r1['id'], 'not needed', 'finance')
+check('(q) a rejected requirement frees the product', dp.open_requirement('order_backlog') is None and reg_fn('order_backlog')['owner'] == 'finance')
+qa = [json.loads(l) for l in open(f'{SB}/audit.log')]
+check('(q) every decision is in the audit log', {'requirement_registered', 'requirement_approved', 'requirement_rejected'} <= {x['action'] for x in qa})
+del dp.PRODUCTS['returns_x']
 
 # real store untouched
 bad = [k for k, h in real_before.items() if sha(f"{REAL}/{reg0['products'][k[0]]['versions'][k[1]]['file']}") != h]

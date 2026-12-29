@@ -25,7 +25,7 @@ con = dp.connect('order_backlog', '1.0.0', raw=True) # one product version (vali
 
 ## If your squad changes a product
 Summary; details and the "Do not" list are in `contracts/VERSIONING.md`.
-1. Check that your squad owns the product (`dp.py list`, owner column). If not, write a request in `data_products/requests/<you>-to-<owner>-<slug>.md`.
+1. Check that your squad owns the product (`dp.py list`, owner column). If not, write a request in `data_products/requests/<you>-to-<owner>-<slug>.md`. For a new product, register a requirement first (`dp.py requirement add`); while one is open, only the version approved for it can be promoted.
 2. Pick the next version number (semver: MAJOR breaking, MINOR additive, PATCH same schema). Numbers are never reused.
 3. Change only your product's SQL (`sql/`), tests (`tests/<product>.sql`) and manifest (`products/<product>.json`).
 4. `python3 .../dp.py --as <squad> --actor <agent> build <product> <new_version> --notes "what and why"`. It builds against the upstream versions in the current release (or `--upstream dep=version`), runs the product's tests, and publishes only if they pass.
@@ -36,7 +36,7 @@ Summary; details and the "Do not" list are in `contracts/VERSIONING.md`.
 9. Later: `deprecate` the old version (still readable); `withdraw` only versions with wrong numbers (refused while the current release uses them).
 
 ## What this does and does not guarantee
-- Guaranteed and tested (`data_products/tests/concurrency/test_versioning.py`, 51 checks in a sandbox):
+- Guaranteed and tested (`data_products/tests/concurrency/test_versioning.py`, 71 checks in a sandbox):
   - Published files are never rewritten; a build cannot overwrite an existing version; exactly one of several parallel builds of the same version succeeds.
   - Pins never change after a build. A build without `--upstream` pins the upstream's version in the current release, not a newer `current` one.
   - A build that crashes (killed mid-way) publishes nothing, and its version number can be built again. A build on an upstream whose schema broke (e.g. a dropped column) fails without leaving anything registered.

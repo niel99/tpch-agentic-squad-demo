@@ -22,5 +22,14 @@
         "ops-data-engineer"
       ]
     }
-  }
+  },
+  "baseline_products": [
+    "stg_tpch",
+    "core_fact_order_line",
+    "sales_margin_pnl",
+    "customer_revenue_concentration",
+    "order_backlog",
+    "ops_delivery_performance",
+    "ops_inventory_supply_coverage"
+  ]
 }

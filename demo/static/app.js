@@ -1,4 +1,4 @@
-/* Data Product Platform demo: single-page app over demo/server.py (read-only API). */
+/* Data Product Platform demo: single-page app over demo/server.py (read-only unless started with --agents). */
 (function () {
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -75,7 +75,7 @@
     const tests = cur.reduce((a, v) => a + (v.tests_run || 0), 0), allPass = cur.every(v => v.tests_passed);
     const rel = sys.releases.find(r => r.current);
     const defined = sys.agents.filter(a => a.defined).length;
-    const reqs = sys.docs.filter(d => d.startsWith('data_products/requirements/') && !d.endsWith('README.md')).length + 1;
+    const reqs = sys.docs.filter(d => d.startsWith('data_products/requirements/') && !d.endsWith('README.md')).length;
     const sqlFiles = new Set(prods.flatMap(p => p.sql)).size;
     const stages = [
       ['Requirements', ['financial-analyst', 'operations-manager'], 'Business question, KPIs with exact formulas, grain and SQL-testable acceptance criteria.', `${reqs} requirement docs`, 'finance'],
@@ -89,7 +89,7 @@
     main.innerHTML = `
       <div class="page-head"><div>
         <h1>Multi-agent data product platform</h1>
-        <p>Four Claude Code agents, organised in three squads, turn the raw TPC-H database into <b>versioned, tested, squad-owned data products</b>.
+        <p>${defined} Claude Code agents, organised in ${Object.keys(sys.squads).length} squads, turn the raw TPC-H database into <b>versioned, tested, squad-owned data products</b>.
         Everything on this page is read live from <code>data_products/store/</code> through <code>dp.py</code>.</p>
       </div><div class="row">${rel ? badge('release ' + rel.id, 'current') : ''}${badge(allPass ? 'all tests passing' : 'test failures', allPass ? 'ok' : 'bad')}</div></div>
 
@@ -104,7 +104,7 @@
       <div class="panel" style="margin-top:16px">
         <div class="spread"><h2>How work flows through the agents</h2><span class="muted small">Click a stage to jump to it</span></div>
         <div class="pipeline">${stages.map((s, i) => `
-          <div class="stage" data-go="${['agents', 'docs/data_products%2Fanalysis%2Fprofile.md', 'lineage', 'products', 'products', 'docs/data_products%2Fanalysis%2Fvalidation.md', 'release'][i]}" style="cursor:pointer">
+          <div class="stage" data-go="${['requirements', 'docs/data_products%2Fanalysis%2Fprofile.md', 'lineage', 'products', 'products', 'docs/data_products%2Fanalysis%2Fvalidation.md', 'release'][i]}" style="cursor:pointer">
             <div class="num" style="background:${SQUAD_HEX[s[4]]}">${i + 1}</div>
             <div class="title">${s[0]}</div>
             <div class="who">${s[1].map(w => `<code>${esc(w)}</code>`).join(' ')}</div>
@@ -257,7 +257,7 @@
           return `<tr class="click" data-p="${p.name}"><td><b class="mono">${p.name}</b><div class="small muted">${esc(p.description)}</div></td>
             <td>${badge(p.layer, 'neutral')}</td><td>${squadBadge(p.owner)}</td><td class="mono">${p.current || '–'}</td>
             <td>${p.versions.map(v => `<span title="${v.status}">${statusBadge(v.version)}</span>`).join(' ')}</td>
-            <td class="num">${c.tests_passed ? '✓ ' : '✗ '}${c.tests_run ?? ''}</td>
+            <td class="num">${!p.current ? '–' : c.tests_passed ? '✓ ' : '✗ '}${c.tests_run ?? ''}</td>
             <td class="num">${fmtInt(big[1])}<div class="small muted mono">${esc(big[0])}</div></td><td class="num">${c.size_bytes ? fmtBytes(c.size_bytes) : ''}</td>
             <td class="mono small">${p.deps.join(', ') || '<span class="muted">raw</span>'}</td></tr>`;
         }).join('')}</tbody></table></div>
@@ -388,8 +388,8 @@
       s += `<g class="node" data-p="${n}"><rect x="${x}" y="${y}" width="${nw}" height="${nh}" rx="10" fill="#fff" stroke="${SQUAD_HEX[p.owner]}" stroke-width="1.5"/>
         <rect x="${x}" y="${y}" width="6" height="${nh}" rx="3" fill="${SQUAD_HEX[p.owner]}"/>
         <text x="${x + 16}" y="${y + 22}" font-size="12" font-weight="650" font-family="var(--mono)">${n}</text>
-        <text x="${x + 16}" y="${y + 40}" font-size="11.5" fill="#4a5160">v${p.current} · ${p.owner} · ${tables} tables${Object.keys(cur.upstream || {}).length ? ' · pins ' + Object.entries(cur.upstream).map(([d, v]) => d.split('_')[0] + ' ' + v).join(', ') : ''}</text>
-        <text x="${x + 16}" y="${y + 56}" font-size="11" fill="${cur.tests_passed ? '#2b8a3e' : '#c92a2a'}">${cur.tests_passed ? '✓' : '✗'} ${cur.tests_run} tests${p.versions.length > 1 ? ` · ${p.versions.length} versions` : ''}</text></g>`;
+        <text x="${x + 16}" y="${y + 40}" font-size="11.5" fill="#4a5160">${p.current ? 'v' + p.current : 'not promoted yet'} · ${p.owner} · ${tables} tables${Object.keys(cur.upstream || {}).length ? ' · pins ' + Object.entries(cur.upstream).map(([d, v]) => d.split('_')[0] + ' ' + v).join(', ') : ''}</text>
+        <text x="${x + 16}" y="${y + 56}" font-size="11" fill="${!p.current ? '#7b8293' : cur.tests_passed ? '#2b8a3e' : '#c92a2a'}">${!p.current ? 'awaiting approval' : (cur.tests_passed ? '✓ ' : '✗ ') + cur.tests_run + ' tests'}${p.versions.length > 1 ? ` · ${p.versions.length} versions` : ''}</text></g>`;
     });
     $('#lin').innerHTML = s + '</svg>';
     $$('.node', main).forEach(g => g.onclick = () => location.hash = 'products/' + g.dataset.p);
@@ -659,6 +659,16 @@ con.sql("SELECT * FROM marts.sales_margin_pnl_year")</code></pre></div>
     }).catch(e => $('#doc').innerHTML = `<div class="err">${esc(e.message)}</div>`);
   }
 
+  // ================================================================ NEW REQUIREMENTS (requirements.js)
+  async function refreshSystem() {   // a squad changed the store: drop everything cached from it
+    S.sys = await api('/api/system'); S.dash = null; S.schema = {}; foot();
+  }
+  function foot() {
+    const rel = S.sys.releases.find(r => r.current);
+    $('#foot').innerHTML = `<span class="dot"></span>live · release ${rel ? rel.id : '–'}<br>${Object.keys(S.sys.products).length} products · ${S.sys.agents_enabled ? 'demo copy, squads can be launched' : 'read-only'}`;
+  }
+  const reqs = Requirements({ $, $$, esc, api, badge, squadBadge, S, main, resolveDoc, fmtTime, refreshSystem, SQUAD_HEX });
+
   // ================================================================ ROUTER
   function route() {
     const h = decodeURIComponent(location.hash.slice(1)) || 'overview';
@@ -667,14 +677,13 @@ con.sql("SELECT * FROM marts.sales_margin_pnl_year")</code></pre></div>
     if (page !== 'products' || !arg) { if ($('#drawer').classList.contains('open') && page !== 'products') { S.onDrawerClose = null; closeDrawer(); } }
     if (page === 'products' && arg && $('#main [data-p]')) return showProduct(arg);   // already on the page: just open the drawer
     window.scrollTo(0, 0);
-    ({ overview: pageOverview, agents: pageAgents, products: () => pageProducts(arg), lineage: pageLineage, release: pageRelease,
+    ({ overview: pageOverview, requirements: () => reqs.page(arg), agents: pageAgents, products: () => pageProducts(arg), lineage: pageLineage, release: pageRelease,
        dashboards: pageDashboards, explorer: pageExplorer, docs: () => pageDocs(arg) }[page] || pageOverview)();
   }
 
   api('/api/system').then(sys => {
     S.sys = sys;
-    const rel = sys.releases.find(r => r.current);
-    $('#foot').innerHTML = `<span class="dot"></span>live · release ${rel ? rel.id : '–'}<br>${Object.keys(sys.products).length} products · read-only API`;
+    foot();
     window.addEventListener('hashchange', route);
     route();
   }).catch(e => { main.innerHTML = `<div class="err">Could not load /api/system: ${esc(e.message)}</div>`; $('#foot').innerHTML = '<span class="dot" style="background:#fa5252"></span>offline'; });

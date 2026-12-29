@@ -11,7 +11,7 @@ Data is correct. All reconciliations and flag recomputes match with zero differe
 | # | Severity | Item |
 |---|---|---|
 | D1 | Doc defect (RESOLVED) | Overstock share is stated as "67.9% of pairs" (lead/engineer reporting; contract says 538,603 and 67.9%). Actual: 538,603 / 800,000 = **67.33%** of pairs. 67.91% is the **value** share (1,360.65bn / 2,003.61bn). Label fixed in `ops_inventory_supply_coverage.md`. |
-| D2 | Doc nit | `docs/ops_requirements.md` says "roughly 84 months". Actual distinct order months = **80** (1992-01 to 1998-08); 69,996 rows. |
+| D2 | Doc nit | `docs/ops_requirements.md` (since moved to `data_products/requirements/ops_delivery_performance.md`) says "roughly 84 months". Actual distinct order months = **80** (1992-01 to 1998-08); 69,996 rows. |
 | D3 | Design note (not a data bug) | 751 pairs are `is_no_demand` TRUE but `is_slow_moving` FALSE (last order exactly 365 days before max_order_date, i.e. 1997-08-02; window is (d-365, d] so that date is excluded while slow-moving needs > 365). Contract already documents it; just be aware the two flags are not nested. |
 
 ## Product 1: delivery

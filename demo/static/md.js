@@ -1,6 +1,6 @@
 // Minimal markdown renderer for the project's docs: headings, paragraphs, lists, tables, fenced code, quotes, inline marks.
 (function () {
-  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
   function inline(s, ctx) {
     const codes = [];
